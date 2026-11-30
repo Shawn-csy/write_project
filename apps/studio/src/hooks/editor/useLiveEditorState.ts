@@ -1,6 +1,10 @@
 import { useState, useCallback, useMemo, useRef, useEffect, useDeferredValue } from "react";
+import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { EditorState, Transaction } from "@codemirror/state";
+import { ExternalChange } from "@uiw/react-codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
-import { EditorView } from "@codemirror/view";
+import { EditorView, type ViewUpdate } from "@codemirror/view";
+import { formatPositionCue, positionAtLine, POSITION_MARKER_ID, readPositionSpans, parseScreenplay as parsePositionDocument, type PositionCue } from "@write/script-engine";
 import { parseScreenplay } from "../../lib/screenplayAST";
 import type { AstNode } from "../../lib/statistics/ScriptAnalyzer";
 import {
@@ -18,6 +22,11 @@ import { useLiveEditorPersistence } from "./useLiveEditorPersistence";
 import { usePreviewLineNavigation } from "../usePreviewLineNavigation";
 import { useLiveEditorDownloadOptions } from "./useLiveEditorDownloadOptions";
 import type { RefObject } from "react";
+import { markerPickerExtension, recordPositionMarker } from "../../components/editor/markerPickerExtension";
+
+const ignoreExternalHistory = EditorState.transactionExtender.of((transaction) =>
+  transaction.annotation(ExternalChange) ? { annotations: Transaction.addToHistory.of(false) } : null,
+);
 
 interface LiveEditorScriptData {
   id: string;
@@ -250,10 +259,101 @@ export function useLiveEditorState({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleManualSave, readOnly]);
 
+  const positionPrefix = activeMarkerConfigs.find((marker) =>
+    marker.id === POSITION_MARKER_ID && marker.matchMode === "prefix" && marker.start)?.start;
+  const [positionMapLine, setPositionMapLine] = useState<number | null>(null);
+  const isPositionMapOpen = positionMapLine !== null && Boolean(positionPrefix) && !readOnly;
+  const positionMapRef = useRef<HTMLElement | null>(null);
+  const openPositionMap = useCallback((view = editorViewRef.current, line?: number) => {
+    if (!view) return;
+    setPositionMapLine(line ?? view.state.doc.lineAt(view.state.selection.main.head).number);
+    positionMapRef.current?.focus();
+  }, [editorViewRef]);
+
+  useEffect(() => {
+    if (isPositionMapOpen) positionMapRef.current?.focus();
+  }, [isPositionMapOpen]);
+
+  useEffect(() => {
+    if (!positionPrefix || readOnly) setPositionMapLine(null);
+  }, [positionPrefix, readOnly]);
+
+  const closePositionMap = useCallback(() => {
+    setPositionMapLine(null);
+    editorViewRef.current?.focus();
+  }, [editorViewRef]);
+
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const syncHistory = useCallback((view: EditorView) => {
+    setCanUndo(undoDepth(view.state) > 0);
+    setCanRedo(redoDepth(view.state) > 0);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    const view = editorViewRef.current;
+    if (view && undo(view)) view.focus();
+  }, [editorViewRef]);
+
+  const handleRedo = useCallback(() => {
+    const view = editorViewRef.current;
+    if (view && redo(view)) view.focus();
+  }, [editorViewRef]);
+
+  const handleEditorUpdate = useCallback((update: ViewUpdate) => {
+    handleViewUpdate(update);
+    if (update.transactions.length) syncHistory(update.view);
+    if (!isPositionMapOpen || !(update.selectionSet || update.docChanged) ||
+      update.transactions.some((transaction) => transaction.isUserEvent("input.positionMap"))) return;
+    const { doc, selection } = update.state;
+    setPositionMapLine(doc.lineAt(selection.main.head).number);
+  }, [handleViewUpdate, isPositionMapOpen, syncHistory]);
+
+  const positionDocument = useMemo(() => {
+    if (!isPositionMapOpen) return null;
+    const { ast, toc } = parsePositionDocument(content, activeMarkerConfigs);
+    return { spans: readPositionSpans(ast), chapterLines: new Set(toc.map((chapter) => chapter.lineStart)) };
+  }, [activeMarkerConfigs, content, isPositionMapOpen]);
+
+  const activePosition = positionMapLine === null || !positionDocument
+    ? undefined
+    : positionAtLine(positionDocument.spans, positionMapLine);
+
+  const updatePositionCue = useCallback((cue: PositionCue) => {
+    const view = editorViewRef.current;
+    if (!view || view.state.readOnly || !positionPrefix || positionMapLine === null) return;
+    const { state } = view;
+    if (positionMapLine > state.doc.lines) return;
+    const line = state.doc.line(activePosition?.startLine ?? positionMapLine);
+    const source = positionPrefix + formatPositionCue(cue);
+    const afterChapter = !activePosition && positionDocument?.chapterLines.has(line.number);
+    const replacement = (line.text.match(/^\s*/)?.[0] ?? "") + source;
+    if (activePosition && line.text === replacement) return;
+    const changes = state.changes(activePosition
+      ? { from: line.from, to: line.to, insert: replacement }
+      : afterChapter
+        ? { from: line.to, insert: state.lineBreak + source }
+        : { from: line.from, insert: source + state.lineBreak });
+
+    view.dispatch({
+      changes,
+      selection: state.selection.map(changes, 1),
+      effects: recordPositionMarker.of({ cue, line: line.number + (afterChapter ? 1 : 0), inserted: !activePosition }),
+      userEvent: "input.positionMap",
+    });
+    if (afterChapter) setPositionMapLine(line.number + 1);
+  }, [activePosition, editorViewRef, positionDocument, positionMapLine, positionPrefix]);
+
+  const markerPicker = useMemo(
+    () => markerPickerExtension(activeMarkerConfigs, t, positionPrefix ? openPositionMap : undefined, scriptId),
+    [activeMarkerConfigs, openPositionMap, positionPrefix, scriptId, t],
+  );
   const extensions = useMemo(() => [
     EditorView.lineWrapping,
+    ignoreExternalHistory,
     scrollSyncExtension,
     highlightExtension,
+    markerPicker,
     EditorView.theme({
       ".cm-gutters": {
         backgroundColor: "hsl(var(--muted) / 0.3)",
@@ -266,13 +366,14 @@ export function useLiveEditorState({
       ".cm-scroller": { scrollbarWidth: "none", msOverflowStyle: "none" },
       ".cm-scroller::-webkit-scrollbar": { display: "none" },
     }),
-  ], [scrollSyncExtension, highlightExtension]);
+  ], [scrollSyncExtension, highlightExtension, markerPicker]);
 
   const handleEditorCreate = useCallback((view: EditorView) => {
     editorViewRef.current = view;
     setEditorReady(true);
+    syncHistory(view);
     handleEditorScroll();
-  }, [setEditorReady, handleEditorScroll]);
+  }, [setEditorReady, handleEditorScroll, syncHistory]);
 
   const handleSwitchMarkerTheme = useCallback(async (themeId: string) => {
     const nextId = String(themeId || "default");
@@ -303,8 +404,10 @@ export function useLiveEditorState({
     handleResizerPointerUp, handleResizerDoubleClick,
     // handlers
     handleChange, handleTitleUpdate, handleBack, handleManualSave,
-    handleEditorCreate, handleViewUpdate, handleSwitchMarkerTheme,
+    handleEditorCreate, handleViewUpdate: handleEditorUpdate, handleSwitchMarkerTheme,
     handleLocateText, handlePreviewLineClick, setPreviewContainerRef,
-    normalizedDownloadOptions, extensions,
+    normalizedDownloadOptions, extensions, hasMarkerPicker: markerPicker.length > 0,
+    canUndo, canRedo, handleUndo, handleRedo,
+    positionPrefix, positionMapLine, positionMapRef, openPositionMap, closePositionMap, updatePositionCue, activePosition,
   };
 }

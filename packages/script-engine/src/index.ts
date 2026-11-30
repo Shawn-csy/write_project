@@ -20,6 +20,11 @@ export type {
   ScriptDocument,
 } from "./document/astTypes";
 export { extractToc } from "./document/toc";
+export {
+  POSITION_MARKER_ID, positionDirections, positionDistances, positionHeights,
+  parsePositionCue, formatPositionCue, readPositionSpans, positionAtLine,
+} from "./document/positionCue";
+export type { PositionPoint, PositionCue, PositionSpan } from "./document/positionCue";
 
 // render model
 export { toRenderBlocks } from "./render/toRenderBlocks";

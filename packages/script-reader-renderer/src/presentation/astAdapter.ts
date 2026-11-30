@@ -1,7 +1,7 @@
 import { cloneDefaultLayoutConfig } from './defaultLayoutConfig';
 import { getMarkerEventKind } from './markerSemantics';
 import type { LayoutConfig, RangeSpan, PresentationDocument, ScriptEvent } from './types';
-import type { MarkerConfig } from '@write/script-engine';
+import { positionAtLine, readPositionSpans, type AstNode, type MarkerConfig } from '@write/script-engine';
 
 interface InlineSpan {
   type?: string;
@@ -18,6 +18,7 @@ interface AstNodeLike {
   lineStart?: number;
   lineEnd?: number;
   inline?: InlineSpan[];
+  positionCue?: AstNode['positionCue'];
   children?: AstNodeLike[];
   left?: AstNodeLike[];
   right?: AstNodeLike[];
@@ -75,6 +76,7 @@ export const buildPresentationDocumentFromAst = (
       .filter((marker) => String(marker?.id || '').trim())
       .map((marker) => [String(marker.id), marker])
   );
+  const positionSpans = ast ? readPositionSpans(ast as Pick<AstNode, 'children'>) : [];
   const events: ScriptEvent[] = [];
   let eventCounter = 0;
   const rangeSpans: RangeSpan[] = [];
@@ -84,8 +86,9 @@ export const buildPresentationDocumentFromAst = (
 
   const pushEvent = (event: Omit<ScriptEvent, 'id'>) => {
     eventCounter += 1;
-    const attrs = preferredTrackId
-      ? { ...(event.attrs || {}), preferredTrackId }
+    const position = positionAtLine(positionSpans, event.lineSpan.start);
+    const attrs = preferredTrackId || position
+      ? { ...event.attrs, ...(preferredTrackId ? { preferredTrackId } : {}), ...(position ? { position } : {}) }
       : event.attrs;
     events.push({ id: `e${eventCounter}`, ...event, attrs });
   };

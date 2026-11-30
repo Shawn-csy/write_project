@@ -11,6 +11,7 @@ from media_crop import normalize_media_with_crop
 from .common import touch_parent_folders
 from .publish_state import refresh_script_publish_state
 from .scripts_query import get_script
+from .themes import ensure_builtin_marker_theme
 
 VALID_COMMERCIAL = {"allow", "disallow"}
 VALID_DERIVATIVE = {"allow", "disallow", "limited"}
@@ -127,6 +128,7 @@ def create_script(db: Session, script: schemas.ScriptCreate, ownerId: str):
             return existing
 
     cover_url, cover_crop = normalize_media_with_crop(script.coverUrl or "", script.coverCrop)
+    ensure_builtin_marker_theme(db, script.markerThemeId)
 
     db_script = models.Script(
         id=str(uuid.uuid4()),
@@ -217,6 +219,7 @@ def update_script(db: Session, script_id: str, script: schemas.ScriptUpdate, own
     if "markerThemeId" in update_data:
         theme_id = str(update_data.get("markerThemeId") or "").strip()
         if theme_id:
+            ensure_builtin_marker_theme(db, theme_id)
             exists = db.query(models.MarkerTheme).filter(models.MarkerTheme.id == theme_id).first()
             update_data["markerThemeId"] = theme_id if exists else None
         else:

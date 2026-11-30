@@ -4,6 +4,7 @@ import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../../ui/dialog";
 import { ScriptList } from "./ScriptList";
+import * as scriptsApi from "../../../lib/api/scripts";
 
 const mockNavigate = vi.fn();
 
@@ -135,6 +136,43 @@ describe("ScriptList", () => {
     rerender(<ScriptList {...base} loading={false} visibleItems={[]} />);
     expect(screen.getByText("此資料夾為空")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /新增台本/ })).toBeInTheDocument();
+  });
+
+  it("loads the saved text and uses the script's assigned source style from its actions menu", async () => {
+    const user = userEvent.setup();
+    const getScript = vi.spyOn(scriptsApi, "getScript").mockResolvedValue({
+      id: "s1", title: "My Script", markerThemeId: "custom", content: "/sfx 門鈴",
+    });
+    render(
+      <ScriptList
+        loading={false}
+        visibleItems={[{ id: "s1", type: "script", title: "My Script" }]}
+        readOnly={false}
+        sortKey="custom"
+        sortDir="desc"
+        currentPath="/"
+        expandedPaths={new Set()}
+        markerThemes={[
+          { id: "default", name: "Default", configs: [{ id: "sound", start: "#SE" }] },
+          { id: "custom", name: "Custom", configs: [{ id: "sound", start: "/sfx" }] },
+        ]}
+        onSelectScript={vi.fn()}
+        onToggleExpand={vi.fn()}
+        onGoUp={vi.fn()}
+        setScripts={vi.fn()}
+      />
+    );
+
+    const trigger = screen.getByRole("button", { name: "操作選項" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "scriptTextConversion.title" }));
+    const target = await screen.findByLabelText("scriptTextConversion.target");
+    expect(getScript).toHaveBeenCalledWith("s1");
+    await user.selectOptions(target, "default");
+    expect(screen.getByLabelText("scriptTextConversion.preview")).toHaveValue("#SE 門鈴");
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+    getScript.mockRestore();
   });
 
   it("opens a Dialog from the row menu without the two focus traps recursing, and leaves the page clickable", async () => {

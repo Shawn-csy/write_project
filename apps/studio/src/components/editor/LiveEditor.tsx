@@ -1,13 +1,13 @@
 import React, { useCallback } from "react";
 import CodeMirror from "@uiw/react-codemirror";
-import { Loader2 } from "lucide-react";
+import { Loader2, LocateFixed, Redo2, Undo2 } from "lucide-react";
 import { useLiveEditorState } from "../../hooks/editor/useLiveEditorState";
 import { EditorHeader } from "./EditorHeader";
 import { PreviewPanel } from "./PreviewPanel";
+import { PositionMapPanel } from "./PositionMapPanel";
 import { MarkerRulesPanel } from "./MarkerRulesPanel";
 import { StatsPanelOverlay } from "./StatsPanelOverlay";
 import { useI18n } from "../../contexts/I18nContext";
-import type { MarkerConfig } from "../../types/script";
 
 interface LiveEditorScriptData {
   id: string;
@@ -75,6 +75,7 @@ export default function LiveEditor({
         <div ref={s.headerRef}>
           <EditorHeader
             readOnly={readOnly}
+            scriptText={readOnly ? undefined : s.content}
             title={s.title}
             onBack={s.handleBack}
             onManualSave={s.handleManualSave}
@@ -109,19 +110,55 @@ export default function LiveEditor({
               s.showPreview
                 ? "h-1/2 w-full sm:h-full sm:w-auto sm:shrink-0 sm:basis-[var(--editor-pane-width,50%)] border-b sm:border-b-0 sm:border-r border-border"
                 : "h-full w-full"
-            } ${s.isResizing ? "transition-none" : "transition-[flex-basis,width,height] duration-150"} flex flex-col`}
+            } ${s.isResizing ? "transition-none" : "transition-[flex-basis,width,height] duration-150"} relative min-h-0 flex flex-col`}
           >
-            <CodeMirror
-              value={s.content}
-              height="100%"
-              theme={s.editorTheme as "light" | "dark" | "none" | import("@codemirror/state").Extension}
-              onCreateEditor={s.handleEditorCreate}
-              extensions={s.extensions}
-              onChange={s.handleChange}
-              onUpdate={s.handleViewUpdate}
-              className="live-editor-cm h-full text-base font-mono flex-1 overflow-hidden"
-              basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: false }}
-            />
+            <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1 text-xs text-muted-foreground">
+              <div className="flex items-center gap-1">
+                <button type="button" disabled={!s.canUndo} onClick={s.handleUndo}
+                  className="flex items-center gap-1 rounded px-1.5 py-1 enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-50">
+                  <Undo2 className="size-3.5" aria-hidden="true" />
+                  {t("liveEditor.undo")}
+                </button>
+                <button type="button" disabled={!s.canRedo} onClick={s.handleRedo}
+                  className="flex items-center gap-1 rounded px-1.5 py-1 enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-50">
+                  <Redo2 className="size-3.5" aria-hidden="true" />
+                  {t("liveEditor.redo")}
+                </button>
+              </div>
+              {s.hasMarkerPicker && <span className="hidden sm:inline">{t("liveEditor.markerPicker.hint")}</span>}
+            </div>
+            <div className="relative min-h-0 flex-1 overflow-hidden">
+              <CodeMirror
+                value={s.content}
+                height="100%"
+                theme={s.editorTheme as "light" | "dark" | "none" | import("@codemirror/state").Extension}
+                onCreateEditor={s.handleEditorCreate}
+                extensions={s.extensions}
+                indentWithTab={!s.hasMarkerPicker}
+                onChange={s.handleChange}
+                onUpdate={s.handleViewUpdate}
+                className="live-editor-cm min-h-0 h-full text-base font-mono flex-1 overflow-hidden"
+                basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: false }}
+              />
+              {s.positionPrefix && s.positionMapLine !== null && (
+                <PositionMapPanel
+                  panelRef={s.positionMapRef}
+                  active={s.activePosition}
+                  onChange={s.updatePositionCue}
+                  onClose={s.closePositionMap}
+                />
+              )}
+            </div>
+            {s.positionPrefix && (
+              <div className="flex shrink-0 justify-end border-t border-border px-3 py-1 text-xs text-muted-foreground">
+                <button type="button" aria-expanded={s.positionMapLine !== null}
+                  className="flex shrink-0 items-center gap-1 rounded px-1.5 py-1 hover:bg-muted hover:text-foreground"
+                  onClick={() => s.positionMapLine === null ? s.openPositionMap() : s.closePositionMap()}>
+                  <LocateFixed className="size-3.5" aria-hidden="true" />
+                  {t("liveEditor.positionMap.label")}
+                </button>
+              </div>
+            )}
           </div>
         )}
 

@@ -3,6 +3,7 @@ import { getPersonas } from "../../lib/api/personas";
 import { getOrganizations, getOrganization } from "../../lib/api/organizations";
 import { getUserProfile } from "../../lib/api/user";
 import { fetchUserThemes } from "../../services/settingsApi";
+import { CYPAR_MARKER_THEME } from "../../constants/builtInMarkerThemes";
 import { normalizeOrgIds } from "./scriptMetadataUtils";
 import { isDefaultLikeTheme } from "../../lib/themeNameUtils";
 import { buildAffiliatedOrganizations } from "../../lib/orgAffiliation";
@@ -128,8 +129,8 @@ export function useScriptMetadataBootstrap({
         if (needThemes) {
           if (cancelled) return;
           const userThemes = tData || [];
-          const customThemes = userThemes.filter((theme) => !isDefaultLikeTheme(theme));
-          setMarkerThemes([{ id: "default", name: t("scriptMetadataDialog.defaultTheme") }, ...customThemes] as MarkerTheme[]);
+          const customThemes = userThemes.filter((theme) => theme.id !== CYPAR_MARKER_THEME.id && !isDefaultLikeTheme(theme));
+          setMarkerThemes([{ id: "default", name: t("scriptMetadataDialog.defaultTheme") }, CYPAR_MARKER_THEME, ...customThemes] as MarkerTheme[]);
         }
       } catch (error) {
         console.error("Failed to bootstrap script metadata dialog", error);

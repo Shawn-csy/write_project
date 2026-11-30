@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { buildProductionScriptExport, loadProductionMarkerMapping } from "./productionScriptExport";
 
 describe("production script marker mapping", () => {
+  it("exports legacy and movement positions as dedicated cues", () => {
+    const result = buildProductionScriptExport(
+      "#H 開場\n@左耳\n#D 你好\n@左・近・高 → 右・遠・低\n#D 再見",
+      { title: "T" },
+    );
+    expect(result.chapters[0].rows.filter((row) => row.kind === "position")).toEqual([
+      { kind: "position", label: "@", text: "左・貼耳" },
+      { kind: "position", label: "@", text: "左・近・高 → 右・遠・低" },
+    ]);
+  });
   it("maps custom block, inline and range syntax without changing neighboring text", () => {
     const content = [
       "<t>Inside.套房.Night",

@@ -1,9 +1,11 @@
 from typing import Any
+from pathlib import Path
 import json
 import time
 import uuid
 
 from sqlalchemy import orm
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import models
@@ -11,6 +13,27 @@ import schemas
 
 SYSTEM_DEFAULT_THEME_ID = "__system_default_marker_rules__"
 SYSTEM_DEFAULT_THEME_NAME = "系統預設標記"
+CYPAR_MARKER_THEME = json.loads(
+    (Path(__file__).resolve().parents[1] / "presets" / "cypar-text.json").read_text(encoding="utf-8")
+)
+
+
+def ensure_builtin_marker_theme(db: Session, theme_id: str | None):
+    if theme_id != CYPAR_MARKER_THEME["id"] or db.get(models.MarkerTheme, theme_id):
+        return
+    try:
+        with db.begin_nested():
+            db.add(models.MarkerTheme(
+                id=theme_id,
+                name=CYPAR_MARKER_THEME["name"],
+                description=CYPAR_MARKER_THEME["description"],
+                configs=_serialize_theme_configs(CYPAR_MARKER_THEME["configs"]),
+                isPublic=True,
+            ))
+            db.flush()
+    except IntegrityError:
+        if db.get(models.MarkerTheme, theme_id) is None:
+            raise
 
 
 def get_user_themes(db: Session, ownerId: str):

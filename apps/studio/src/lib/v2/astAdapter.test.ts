@@ -4,6 +4,18 @@ import { parseScreenplay } from '../screenplayAST';
 import { buildScriptDocumentV2FromAst } from './astAdapter';
 
 describe('buildScriptDocumentV2FromAst', () => {
+  it("carries the active movement onto events through the chapter boundary", () => {
+    const { ast } = parseScreenplay(
+      "#H 開場\n@左・近 → 右・遠\n#D 你好\n#H 下一幕\n#D 再見",
+      defaultMarkerConfigs,
+    );
+    const doc = buildScriptDocumentV2FromAst(ast, { markerConfigs: defaultMarkerConfigs });
+    expect(doc.events.find((event) => event.text === "你好")?.attrs?.position).toMatchObject({
+      startLine: 2, endLine: 3, cue: { mode: "move", from: { direction: "left", distance: "near" } },
+    });
+    expect(doc.events.find((event) => event.text === "再見")?.attrs?.position).toBeUndefined();
+  });
+
   it('converts character+dialogue flow into speech events with speaker', () => {
     const ast = {
       children: [

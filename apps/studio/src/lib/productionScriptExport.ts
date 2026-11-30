@@ -1,6 +1,7 @@
 import {
   buildFlexiblePattern,
   defaultMarkerConfigs,
+  formatPositionCue,
   normalizeMarkerConfigsSchema,
   parseInline,
   parseScreenplay,
@@ -142,6 +143,9 @@ function flattenBody(root: AstNode): AstNode[] {
 }
 
 function cueRow(node: AstNode, config: MarkerConfig | undefined): ScriptRow | undefined {
+  if (node.positionCue) {
+    return { label: config?.start || "@", text: formatPositionCue(node.positionCue), kind: "position" };
+  }
   const kind = config?.id === "rule-position" || config?.start === "@" ? "position" : "cue";
   if (node.type === "layer" || node.rangeRole) {
     const symbol = node.rangeRole === "end" ? config?.end

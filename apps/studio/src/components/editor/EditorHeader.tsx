@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Loader2, Save, Eye, ListFilter, ChartNoAxesColumn, CircleHelp, Ellipsis, Check, AlertCircle, Settings2 } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Loader2, Save, Eye, ListFilter, ChartNoAxesColumn, CircleHelp, Ellipsis, Check, AlertCircle, Settings2, ArrowRightLeft } from "lucide-react";
 import { useEditableTitle } from "../../hooks/useEditableTitle";
 import EditableTitle from "../header/EditableTitle";
 import HeaderTitleBlock from "../header/HeaderTitleBlock";
@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { MarkerThemeVisibilityControl } from "../ui/MarkerThemeVisibilityControl";
 import { useI18n } from "../../contexts/I18nContext";
 import type { MarkerConfig } from "../../types/script";
+import { ScriptTextConversionDialog } from "./ScriptTextConversionDialog";
 
 interface DownloadOption {
   id: string;
@@ -30,11 +31,13 @@ interface EditorScript {
 interface MarkerThemeLike {
   id: string;
   name?: string;
+  configs?: MarkerConfig[];
   [key: string]: unknown;
 }
 
 interface EditorHeaderProps {
   readOnly: boolean;
+  scriptText?: string;
   title: string;
   onBack: () => void;
   onManualSave: () => void;
@@ -61,6 +64,7 @@ interface EditorHeaderProps {
 
 export function EditorHeader({
   readOnly,
+  scriptText,
   title,
   onBack,
   onManualSave,
@@ -86,6 +90,8 @@ export function EditorHeader({
 }: EditorHeaderProps) {
   const { t } = useI18n();
   const [showMetadataDialog, setShowMetadataDialog] = useState(false);
+  const [showTextConversion, setShowTextConversion] = useState(false);
+  const moreActionsRef = useRef<HTMLButtonElement>(null);
   const saveStatusTitle =
     saveStatus === "error"
       ? t("editorHeader.saveTitleError")
@@ -249,6 +255,7 @@ export function EditorHeader({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button
+              ref={moreActionsRef}
               variant="ghost"
               size="icon"
               className="h-9 w-9 rounded-md text-muted-foreground hover:text-foreground"
@@ -258,7 +265,9 @@ export function EditorHeader({
               <Ellipsis className="w-4 h-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={(event) => {
+            if (showTextConversion) event.preventDefault();
+          }}>
             <DropdownMenuItem onClick={onManualSave} disabled={saveStatus === "saving"}>
               {saveStatus === "saving" ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
               {t("editorHeader.manualSave")}
@@ -271,6 +280,12 @@ export function EditorHeader({
               <ChartNoAxesColumn className="w-4 h-4 mr-2" />
               {t("editorHeader.stats")}
             </DropdownMenuItem>
+            {scriptText !== undefined && (
+              <DropdownMenuItem onSelect={() => setShowTextConversion(true)}>
+                <ArrowRightLeft className="mr-2 h-4 w-4" />
+                {t("scriptTextConversion.title")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <div className="px-2 py-1.5">
               <div className="text-[11px] text-muted-foreground mb-1">{t("settings.language")}</div>
@@ -310,6 +325,15 @@ export function EditorHeader({
         {enabledDownloadOptions.map((opt) => (
           <React.Fragment key={`${opt.id}-dialog`}>{opt.renderDialog?.()}</React.Fragment>
         ))}
+        {showTextConversion && scriptText !== undefined && (
+          <ScriptTextConversionDialog
+            content={scriptText}
+            sourceConfigs={markerConfigs}
+            themes={markerThemes}
+            triggerRef={moreActionsRef}
+            onClose={() => setShowTextConversion(false)}
+          />
+        )}
       </div>
     </div>
   );
