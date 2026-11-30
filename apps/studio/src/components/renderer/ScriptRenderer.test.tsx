@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { ScriptRenderer } from './ScriptRenderer';
 import { parseScreenplay } from '../../lib/screenplayAST';
+import { CYPAR_MARKER_THEME } from '../../constants/builtInMarkerThemes';
 import { defaultMarkerConfigs } from '../../constants/defaultMarkerRules';
 
 describe('ScriptRenderer Styles', () => {
@@ -18,6 +19,47 @@ describe('ScriptRenderer Styles', () => {
             />
         );
     };
+
+    it('numbers the dialogue while giving the chapter and each cue their own rows', () => {
+        const configs = CYPAR_MARKER_THEME.configs;
+        const { ast } = parseScreenplay("第一章　開場\n方位：左・貼耳\n你好\nSE：門鈴\n方位：左・貼耳 → 右\n第二章　接續\n【輕聲】晚安", configs);
+        const { container } = render(<ScriptRenderer ast={ast} markerConfigs={configs} fontSize={23} dialogueFontSize={17} cueSheet />);
+        expect(screen.getByRole("heading", { name: "第一章　開場" })).toBeInTheDocument();
+        expect(container.querySelector('[data-marker-id="rule-position"]')).toHaveTextContent("方位： 左・貼耳");
+        expect(container.querySelector('[data-marker-id="rule-se-single"]')).toHaveTextContent("SE： 門鈴");
+        expect(screen.getByText("【輕聲】")).toBeInTheDocument();
+        expect([...container.querySelectorAll(".cue-sheet-number")].map((el) => el.textContent)).toEqual(["1", "2"]);
+        const article = screen.getByRole("article");
+        expect(article).toHaveStyle({ fontSize: "17px" });
+        expect(screen.getByText("你好").closest("article")).toBe(article);
+        expect(screen.getByText("門鈴").closest("article")).toBe(article);
+        expect(screen.getByText("左・貼耳").closest(".cue-sheet-row")).toHaveAttribute("data-cue-position", "start");
+        const continuedRow = screen.getByText("你好").closest<HTMLElement>(".cue-sheet-row");
+        expect(continuedRow).toHaveAttribute("data-cue-position", "active");
+        expect(continuedRow?.style.getPropertyValue("--cue-sheet-rail")).toBe("var(--cue-sheet-rail-left)");
+        const moveRow = screen.getByText("左・貼耳 → 右").closest<HTMLElement>(".cue-sheet-row");
+        expect(moveRow?.style.getPropertyValue("--cue-sheet-rail")).toBe(
+            "linear-gradient(var(--cue-sheet-rail-left), var(--cue-sheet-rail-right))",
+        );
+        expect(screen.getByText("晚安").closest(".cue-sheet-row")).not.toHaveAttribute("data-cue-position");
+        expect(container.querySelectorAll(".layer-footer")).toHaveLength(0);
+    });
+
+    it("colors comma-separated legacy directions and shorthand moves without rewriting the cue", () => {
+        const configs = CYPAR_MARKER_THEME.configs;
+        const { ast } = parseScreenplay(
+            "方位：中距離，右邊\n你好\n方位：→左・貼耳\n晚安\n方位：中距離，正前方，抬頭\n再見",
+            configs,
+        );
+        const { container } = render(<ScriptRenderer ast={ast} markerConfigs={configs} cueSheet />);
+        const starts = [...container.querySelectorAll<HTMLElement>('[data-cue-position="start"]')];
+        expect(starts.map((row) => row.style.getPropertyValue("--cue-sheet-rail"))).toEqual([
+            "var(--cue-sheet-rail-right)",
+            "linear-gradient(var(--cue-sheet-rail-right), var(--cue-sheet-rail-left))",
+            "var(--cue-sheet-rail-center)",
+        ]);
+        expect(screen.getByText("中距離，右邊")).toBeInTheDocument();
+    });
 
     it('should apply custom styles to inline markers', () => {
         const text = "Hello [[WORLD]]";

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 import crud_ops as crud
 import schemas
 import models
-from crud_ops.themes import CYPAR_MARKER_THEME
+from crud_ops.themes import BUILTIN_SCRIPT_THEMES
 from dependencies import get_db, get_current_user_id
 
 router = APIRouter(prefix="/api/themes", tags=["themes"])
@@ -15,7 +15,7 @@ def read_themes(db: Session = Depends(get_db), ownerId: str = Depends(get_curren
 
 @router.post("")
 def create_theme(theme: schemas.MarkerThemeCreate, db: Session = Depends(get_db), ownerId: str = Depends(get_current_user_id)):
-    if theme.id == CYPAR_MARKER_THEME["id"]:
+    if theme.id in BUILTIN_SCRIPT_THEMES:
         raise HTTPException(status_code=409, detail="Reserved system theme ID")
     return crud.create_theme(db, theme, ownerId)
 

@@ -16,8 +16,11 @@
       },
       "priority": 1000,
       "style": {
+        "color": "var(--cue-sheet-chapter)",
         "fontWeight": "bold"
-      }
+      },
+      "readingLayout": "cue-sheet",
+      "textConversionTemplate": "第{{index}}章　{{content}}"
     },
     {
       "id": "cypar-scene",
@@ -29,7 +32,12 @@
       "v2EventKind": "stage_direction",
       "priority": 950,
       "style": {
+        "color": "var(--cue-sheet-scene)",
         "fontWeight": "bold"
+      },
+      "showEndLabel": false,
+      "renderer": {
+        "template": "場景： {{content}}"
       }
     },
     {
@@ -43,7 +51,12 @@
       "v2TrackId": "sfx",
       "priority": 940,
       "style": {
+        "color": "var(--cue-sheet-position)",
         "fontWeight": "bold"
+      },
+      "showEndLabel": false,
+      "renderer": {
+        "template": "方位： {{content}}"
       }
     },
     {
@@ -60,7 +73,11 @@
       },
       "priority": 930,
       "style": {
-        "backgroundColor": "var(--marker-color-pastel-rose)"
+        "color": "var(--cue-sheet-audio)"
+      },
+      "showEndLabel": false,
+      "renderer": {
+        "template": "SE： {{content}}"
       }
     },
     {
@@ -74,7 +91,12 @@
       "v2TrackId": "sfx",
       "priority": 920,
       "style": {
+        "color": "var(--cue-sheet-audio)",
         "fontStyle": "italic"
+      },
+      "showEndLabel": false,
+      "renderer": {
+        "template": "AMB： {{content}}"
       }
     },
     {
@@ -88,7 +110,12 @@
       "v2TrackId": "sfx",
       "priority": 910,
       "style": {
+        "color": "var(--cue-sheet-audio)",
         "fontStyle": "italic"
+      },
+      "showEndLabel": false,
+      "renderer": {
+        "template": "BGM： {{content}}"
       }
     },
     {
@@ -104,7 +131,12 @@
       },
       "priority": 900,
       "style": {
+        "color": "var(--cue-sheet-pause)",
         "fontStyle": "italic"
+      },
+      "showEndLabel": false,
+      "renderer": {
+        "template": "停頓： {{content}}"
       }
     },
     {
@@ -116,7 +148,11 @@
       "end": "）",
       "priority": 890,
       "style": {
+        "color": "var(--cue-sheet-pause)",
         "fontStyle": "italic"
+      },
+      "renderer": {
+        "template": "（{{content}}）"
       }
     },
     {
@@ -128,7 +164,11 @@
       "end": "】",
       "priority": 880,
       "style": {
+        "color": "var(--cue-sheet-performance)",
         "fontWeight": "bold"
+      },
+      "renderer": {
+        "template": "【{{content}}】"
       }
     }
   ]

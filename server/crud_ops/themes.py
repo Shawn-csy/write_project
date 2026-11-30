@@ -18,17 +18,24 @@ CYPAR_MARKER_THEME = json.loads(
 )
 
 
+BUILTIN_SCRIPT_THEMES = {
+    "default": {"name": SYSTEM_DEFAULT_THEME_NAME, "description": "", "configs": [], "isPublic": False},
+    CYPAR_MARKER_THEME["id"]: {**CYPAR_MARKER_THEME, "isPublic": True},
+}
+
+
 def ensure_builtin_marker_theme(db: Session, theme_id: str | None):
-    if theme_id != CYPAR_MARKER_THEME["id"] or db.get(models.MarkerTheme, theme_id):
+    preset = BUILTIN_SCRIPT_THEMES.get(theme_id)
+    if preset is None or db.get(models.MarkerTheme, theme_id):
         return
     try:
         with db.begin_nested():
             db.add(models.MarkerTheme(
                 id=theme_id,
-                name=CYPAR_MARKER_THEME["name"],
-                description=CYPAR_MARKER_THEME["description"],
-                configs=_serialize_theme_configs(CYPAR_MARKER_THEME["configs"]),
-                isPublic=True,
+                name=preset["name"],
+                description=preset["description"],
+                configs=_serialize_theme_configs(preset["configs"]),
+                isPublic=preset["isPublic"],
             ))
             db.flush()
     except IntegrityError:

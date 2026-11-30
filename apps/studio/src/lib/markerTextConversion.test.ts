@@ -1,3 +1,4 @@
+import { CYPAR_MARKER_THEME } from "../constants/builtInMarkerThemes";
 import { describe, expect, it } from "vitest";
 import { defaultMarkerConfigs } from "../constants/defaultMarkerRules";
 import { canMapTextMarker, convertMarkerText, prepareMarkerText, suggestTextMarker, textConversionRules } from "./markerTextConversion";
@@ -19,6 +20,12 @@ function suggest(source: ReturnType<typeof prepareMarkerText>, targetConfigs: un
 }
 
 describe("marker text conversion", () => {
+  it("converts chapter headings into numbered CYPAR chapters and preserves existing numbers", () => {
+    const source = prepareMarkerText("#H 開場\n你好\n#H 第二章　接續\n@左・近", defaultMarkerConfigs);
+    const out = convertMarkerText(source.parts, suggest(source, CYPAR_MARKER_THEME.configs));
+    expect(out).toEqual({ text: "第1章　開場\n你好\n第二章　接續\n方位：左・近", preserved: 0 });
+  });
+
   it("converts both ways while preserving dialogue, position payloads, metadata and line breaks", () => {
     const original = "Title: /sfx 標題\r\n\r\n  <t> 開場\r\n/sfx 門鈴  \r\n/d 左・貼耳・高\r\n原本的台詞 |吐氣|\r\n";
     const source = prepareMarkerText(original, custom);

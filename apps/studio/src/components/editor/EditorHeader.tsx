@@ -10,6 +10,7 @@ import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { MarkerThemeVisibilityControl } from "../ui/MarkerThemeVisibilityControl";
 import { useI18n } from "../../contexts/I18nContext";
+import type { BaseScriptApi } from "../../types/api";
 import type { MarkerConfig } from "../../types/script";
 import { ScriptTextConversionDialog } from "./ScriptTextConversionDialog";
 
@@ -38,6 +39,7 @@ interface MarkerThemeLike {
 interface EditorHeaderProps {
   readOnly: boolean;
   scriptText?: string;
+  onOpenConvertedScript?: (script: BaseScriptApi) => void;
   title: string;
   onBack: () => void;
   onManualSave: () => void;
@@ -65,6 +67,7 @@ interface EditorHeaderProps {
 export function EditorHeader({
   readOnly,
   scriptText,
+  onOpenConvertedScript,
   title,
   onBack,
   onManualSave,
@@ -328,6 +331,8 @@ export function EditorHeader({
         {showTextConversion && scriptText !== undefined && (
           <ScriptTextConversionDialog
             content={scriptText}
+            sourceTitle={title}
+            onOpenCreated={onOpenConvertedScript}
             sourceConfigs={markerConfigs}
             themes={markerThemes}
             triggerRef={moreActionsRef}

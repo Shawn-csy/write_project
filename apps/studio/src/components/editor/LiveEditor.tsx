@@ -7,6 +7,7 @@ import { PreviewPanel } from "./PreviewPanel";
 import { PositionMapPanel } from "./PositionMapPanel";
 import { MarkerRulesPanel } from "./MarkerRulesPanel";
 import { StatsPanelOverlay } from "./StatsPanelOverlay";
+import type { BaseScriptApi } from "../../types/api";
 import { useI18n } from "../../contexts/I18nContext";
 
 interface LiveEditorScriptData {
@@ -21,6 +22,7 @@ interface LiveEditorProps {
   scriptId: string;
   initialData?: LiveEditorScriptData | null;
   onClose: () => void;
+  onOpenConvertedScript?: (script: BaseScriptApi) => void;
   initialSceneId?: string | null;
   defaultShowPreview?: boolean;
   readOnly?: boolean;
@@ -41,7 +43,7 @@ interface LiveEditorProps {
 }
 
 export default function LiveEditor({
-  scriptId, initialData, onClose, initialSceneId, defaultShowPreview = false,
+  scriptId, initialData, onClose, onOpenConvertedScript, initialSceneId, defaultShowPreview = false,
   readOnly = false, onRequestEdit, onOpenMarkerSettings, contentScrollRef,
   isSidebarOpen, onSetSidebarOpen, onTitleHtml, onHasTitle, onTitleNote, onTitleSummary, onTitleName,
   showHeader = true, onPersistMarkerTheme,
@@ -76,6 +78,7 @@ export default function LiveEditor({
           <EditorHeader
             readOnly={readOnly}
             scriptText={readOnly ? undefined : s.content}
+            onOpenConvertedScript={onOpenConvertedScript}
             title={s.title}
             onBack={s.handleBack}
             onManualSave={s.handleManualSave}

@@ -138,11 +138,14 @@ describe("ScriptList", () => {
     expect(screen.getByRole("button", { name: /新增台本/ })).toBeInTheDocument();
   });
 
-  it("loads the saved text and uses the script's assigned source style from its actions menu", async () => {
+  it("loads the saved text and creates a private copy with the selected style from the actions menu", async () => {
     const user = userEvent.setup();
     const getScript = vi.spyOn(scriptsApi, "getScript").mockResolvedValue({
       id: "s1", title: "My Script", markerThemeId: "custom", content: "/sfx 門鈴",
     });
+    const newScript = { id: "new", title: "My Script（Default）", content: "#SE 門鈴", folder: "/", markerThemeId: "default" };
+    const createScript = vi.spyOn(scriptsApi, "createScriptWithContent").mockResolvedValue(newScript);
+    const openScript = vi.fn();
     render(
       <ScriptList
         loading={false}
@@ -156,7 +159,7 @@ describe("ScriptList", () => {
           { id: "default", name: "Default", configs: [{ id: "sound", start: "#SE" }] },
           { id: "custom", name: "Custom", configs: [{ id: "sound", start: "/sfx" }] },
         ]}
-        onSelectScript={vi.fn()}
+        onSelectScript={openScript}
         onToggleExpand={vi.fn()}
         onGoUp={vi.fn()}
         setScripts={vi.fn()}
@@ -172,6 +175,15 @@ describe("ScriptList", () => {
     expect(screen.getByLabelText("scriptTextConversion.preview")).toHaveValue("#SE 門鈴");
     await user.keyboard("{Escape}");
     expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "scriptTextConversion.title" }));
+    await user.selectOptions(await screen.findByLabelText("scriptTextConversion.target"), "default");
+    await user.click(screen.getByRole("button", { name: "scriptTextConversion.createDraft" }));
+    expect(createScript).toHaveBeenCalledExactlyOnceWith({
+      title: newScript.title, content: newScript.content, folder: "/", markerThemeId: "default",
+    });
+    expect(openScript).toHaveBeenCalledWith(newScript);
+    createScript.mockRestore();
     getScript.mockRestore();
   });
 

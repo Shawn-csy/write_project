@@ -147,13 +147,15 @@ function ScriptViewer({
     [markerConfigs]
   );
 
+  const cueSheet = normalizedMarkerConfigs.some((rule) => rule.readingLayout === "cue-sheet");
+
   const renderBlocks = useMemo(() => {
-    if (!useRenderModelRenderer || !ast) return null;
+    if (cueSheet || !useRenderModelRenderer || !ast) return null;
     const opts: ViewerOptions = {};
     if (filterCharacter) opts.filterCharacter = filterCharacter;
     // Pass raw markerConfigs — pipeline normalizes internally.
     return buildViewerRenderBlocks(ast as any, markerConfigs, opts);
-  }, [useRenderModelRenderer, ast, markerConfigs, filterCharacter]);
+  }, [cueSheet, useRenderModelRenderer, ast, markerConfigs, filterCharacter]);
 
   useEffect(() => {
     onCharacters?.(characterList);
@@ -219,7 +221,7 @@ function ScriptViewer({
         />
       );
     }
-    if (usePresentationRenderer) {
+    if (usePresentationRenderer && !cueSheet) {
       return (
         <ScriptRendererV2
           ast={currentAst}
@@ -239,6 +241,7 @@ function ScriptViewer({
     return (
       <ScriptRenderer
         ast={currentAst}
+        cueSheet={cueSheet}
         fontSize={effectiveBodyFontSize}
         dialogueFontSize={effectiveDialogueFontSize}
         lineHeight={_lineHeight}
@@ -256,7 +259,7 @@ function ScriptViewer({
       />
     );
   }, [
-    useRenderModelRenderer, renderBlocks, markerConfigs, normalizedMarkerConfigs,
+    cueSheet, useRenderModelRenderer, renderBlocks, markerConfigs, normalizedMarkerConfigs,
     effectiveBodyFontSize, effectiveDialogueFontSize, _lineHeight, readingFontStack,
     _readingFontFamily, effectiveHiddenMarkerIds, _showMarkers, _showLineUnderline, t,
     usePresentationRenderer, presentationLayoutConfig,

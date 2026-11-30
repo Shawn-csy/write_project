@@ -168,7 +168,7 @@ function semanticKind(rule: MarkerConfig) {
 }
 
 export function suggestTextMarker(source: UsedMarker, targets: MarkerConfig[]) {
-  const compatible = targets.filter((target) => canMapTextMarker(source, target) && target.matchMode !== "regex");
+  const compatible = targets.filter((target) => canMapTextMarker(source, target) && (target.matchMode !== "regex" || typeof target.textConversionTemplate === "string"));
   const kind = semanticKind(source.rule);
   return compatible.find((target) => target.id === source.rule.id) ??
     compatible.find((target) => source.rule.start && target.matchMode === source.rule.matchMode &&
@@ -180,12 +180,16 @@ function uniqueMatch(matches: MarkerConfig[]) {
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-function convertSpan(part: MarkerSpan, target: MarkerConfig, payload: string, template?: string) {
+function convertSpan(part: MarkerSpan, target: MarkerConfig, payload: string, occurrence: number, template?: string) {
   if (target.matchMode === "regex") {
-    if (!template) return undefined;
-    const output = template.replace(/\{\{content\}\}/g, () => payload.trim());
-    const match = compileRegex(target)?.exec(output);
-    if (match?.[0] !== output || (payload.trim() && !template.includes("{{content}}"))) return undefined;
+    const pattern = compileRegex(target);
+    const value = payload.trim();
+    if (!template && pattern?.exec(value)?.[0] === value) return value;
+    const outputTemplate = template ?? (typeof target.textConversionTemplate === "string" ? target.textConversionTemplate : undefined);
+    if (!outputTemplate) return undefined;
+    const output = outputTemplate.replace(/\{\{index\}\}/g, String(occurrence)).replace(/\{\{content\}\}/g, () => value).trimEnd();
+    const match = pattern?.exec(output);
+    if (match?.[0] !== output || (payload.trim() && !outputTemplate.includes("{{content}}"))) return undefined;
     const trailing = payload.trim() ? /\s*$/u.exec(payload)?.[0] ?? "" : "";
     return output + trailing;
   }
@@ -203,11 +207,14 @@ function convertSpan(part: MarkerSpan, target: MarkerConfig, payload: string, te
 
 export function convertMarkerText(parts: TextPart[], mapping: MarkerTextMapping) {
   let preserved = 0;
+  const occurrences = new Map<string, number>();
   const convertPart = (part: TextPart): string => {
     if (typeof part === "string") return part;
     const choice = mapping.get(part.rule.id);
     const payload = part.inline?.map(convertPart).join("") ?? part.payload;
-    const output = choice && payload !== undefined ? convertSpan(part, choice.target, payload, choice.template) : undefined;
+    const occurrence = choice ? (occurrences.get(choice.target.id) ?? 0) + 1 : 0;
+    if (choice) occurrences.set(choice.target.id, occurrence);
+    const output = choice && payload !== undefined ? convertSpan(part, choice.target, payload, occurrence, choice.template) : undefined;
     if (output !== undefined) return output;
     preserved++;
     if (!part.inline) return part.raw;

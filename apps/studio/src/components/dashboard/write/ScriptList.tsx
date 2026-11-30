@@ -342,6 +342,7 @@ const ScriptListRow = memo(function ScriptListRow({
         {showTextConversion && (
             <SavedScriptTextConversion
                 scriptId={item.id}
+                onOpenScript={onOpenScript}
                 themes={markerThemes}
                 triggerRef={actionsRef}
                 onClose={() => setShowTextConversion(false)}
@@ -351,8 +352,9 @@ const ScriptListRow = memo(function ScriptListRow({
     );
 });
 
-function SavedScriptTextConversion({ scriptId, themes, triggerRef, onClose }: {
+function SavedScriptTextConversion({ scriptId, onOpenScript, themes, triggerRef, onClose }: {
     scriptId: string;
+    onOpenScript: (script: WriteScriptItem) => void;
     themes: MarkerThemeOption[];
     triggerRef: React.RefObject<HTMLButtonElement | null>;
     onClose: () => void;
@@ -375,6 +377,8 @@ function SavedScriptTextConversion({ scriptId, themes, triggerRef, onClose }: {
     return (
         <ScriptTextConversionDialog
             content={script?.content}
+            sourceTitle={script?.title}
+            onOpenCreated={(created) => onOpenScript({ ...created })}
             loadError={loadError}
             sourceConfigs={sourceTheme?.configs ?? defaultMarkerConfigs}
             themes={themes}

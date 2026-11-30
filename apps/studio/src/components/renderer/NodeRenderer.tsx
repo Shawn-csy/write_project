@@ -4,7 +4,7 @@ import { LayerNode } from './nodes/LayerNode';
 import { DualDialogueNode } from './nodes/DualDialogueNode';
 import { SpeechNode } from './nodes/SpeechNode';
 import { RangeNode } from './nodes/RangeNode';
-import { parseInline } from '@write/script-engine';
+import { parseInline, parsePositionCue, POSITION_MARKER_ID, type PositionCue, type PositionPoint } from '@write/script-engine';
 import type { MarkerConfig } from '../../types/script';
 import type { MarkerConfigLike, InlineNodeLike } from '../../types/renderer';
 import { getRendererNodeKey } from './rendererNodeKey';
@@ -24,6 +24,7 @@ export interface RendererNode {
   inlineEndLabel?: InlineNodeLike[];
   rangeRole?: string;
   layerType?: string;
+  positionCue?: PositionCue | null;
   label?: string;
   endLabel?: string;
   scene_number?: string;
@@ -36,6 +37,7 @@ export interface RendererNode {
 }
 
 export interface NodeRenderContext {
+  cueSheet?: boolean;
   fontSize?: number;
   dialogueFontSize?: number;
   lineHeight?: number;
@@ -117,6 +119,49 @@ export const renderInlineLines = (node: RendererNode, context: NodeRenderContext
   });
 };
 
+type PositionSide = "left" | "right" | "center";
+
+function positionSideFor(point: PositionPoint): PositionSide {
+  const direction = point.direction.toLowerCase();
+  if (direction.endsWith("left")) return "left";
+  if (direction.endsWith("right")) return "right";
+  return "center";
+}
+
+function readPositionSide(value: string): PositionSide | undefined {
+  const text = value.trim();
+  const cue = parsePositionCue(text);
+  if (cue?.mode === "fixed") return positionSideFor(cue.point);
+  const side = /^([左右])(?:前|後)?(?:方|邊|側)?(?:偏中|偏高|偏低|上|下)?$/u.exec(text)?.[1];
+  if (side) return side === "左" ? "left" : "right";
+  if (/^(?:正面|正前方?|前方|正後方?|後方|正中|中心|中央|中間|中)(?:上|下|偏高|偏低)?$/u.test(text)) {
+    return "center";
+  }
+}
+
+function readRailCue(node: RendererNode, previousSide?: PositionSide): { from?: PositionSide; to: PositionSide } {
+  const cue = node.positionCue;
+  if (cue?.mode === "fixed") return { to: positionSideFor(cue.point) };
+  if (cue?.mode === "move") return { from: positionSideFor(cue.from), to: positionSideFor(cue.to) };
+  // Converted legacy position cues can contain comma-separated spatial fields and prose.
+  // Interpret only complete direction fields, so words in an acting note do not affect the rail.
+  for (const field of (node.text ?? "").split(/[、，,；;]/u)) {
+    const parts = field.trim().split(/→|->|到/u);
+    if (parts.length === 2) {
+      const from = parts[0].trim() ? readPositionSide(parts[0]) : previousSide;
+      const to = readPositionSide(parts[1]);
+      if (to && (from || !parts[0].trim())) return { from, to };
+    }
+    const to = readPositionSide(field);
+    if (to) return { to };
+  }
+  return { to: "center" };
+}
+
+function positionRailColor(side: PositionSide) {
+  return `var(--cue-sheet-rail-${side})`;
+}
+
 export const NodeRenderer = React.memo(function NodeRenderer({
   node,
   context,
@@ -162,8 +207,37 @@ export const NodeRenderer = React.memo(function NodeRenderer({
   };
 
   switch (node.type) {
-    case 'root':
-      return <>{(node.children || []).map((child, i) => <NodeRenderer key={getRendererNodeKey(child, i)} node={child} context={context} />)}</>;
+    case 'root': {
+      let dialogueNumber = 0;
+      let activeSide: PositionSide | undefined;
+      return <>{(node.children || []).map((child, index) => {
+        const key = getRendererNodeKey(child, index);
+        if (!context.cueSheet) return <NodeRenderer key={key} node={child} context={context} />;
+        if (child.layerType && hiddenMarkerIds.includes(child.layerType)) return null;
+        if (child.type === "scene_heading") activeSide = undefined;
+        const positionStart = child.layerType === POSITION_MARKER_ID;
+        const railCue = positionStart ? readRailCue(child, activeSide) : undefined;
+        if (railCue) activeSide = railCue.to;
+        const railColor = activeSide ? positionRailColor(activeSide) : undefined;
+        const railBackground = railCue?.from
+          ? `linear-gradient(${positionRailColor(railCue.from)}, ${railColor})`
+          : railColor;
+        const spoken = (child.type === "action" || child.type === "dialogue") && Boolean(child.text?.trim());
+        if (spoken) dialogueNumber++;
+        return (
+          <div
+            key={key}
+            className="cue-sheet-row"
+            data-cue-row={child.type}
+            data-cue-position={railColor ? (positionStart ? "start" : "active") : undefined}
+            style={railBackground ? { "--cue-sheet-rail": railBackground } as React.CSSProperties : undefined}
+          >
+            {spoken && <span className="cue-sheet-number">{dialogueNumber}</span>}
+            <NodeRenderer node={child} context={context} />
+          </div>
+        );
+      })}</>;
+    }
 
     case 'range':
       return (
@@ -304,7 +378,7 @@ export const NodeRenderer = React.memo(function NodeRenderer({
       return (
         <div
           className={`blank-line my-1 ${node.inRange ? 'in-range' : ''}`}
-          style={{ minHeight: '1em', ...safeBlankStyle }}
+          style={{ minHeight: context.cueSheet ? '0.55em' : '1em', ...safeBlankStyle }}
           {...getLineProps(node)}
         />
       );
