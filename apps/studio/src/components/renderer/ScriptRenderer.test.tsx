@@ -45,6 +45,22 @@ describe('ScriptRenderer Styles', () => {
         expect(container.querySelectorAll(".layer-footer")).toHaveLength(0);
     });
 
+    it("colors comma-separated legacy directions and shorthand moves without rewriting the cue", () => {
+        const configs = CYPAR_MARKER_THEME.configs;
+        const { ast } = parseScreenplay(
+            "方位：中距離，右邊\n你好\n方位：→左・貼耳\n晚安\n方位：中距離，正前方，抬頭\n再見",
+            configs,
+        );
+        const { container } = render(<ScriptRenderer ast={ast} markerConfigs={configs} cueSheet />);
+        const starts = [...container.querySelectorAll<HTMLElement>('[data-cue-position="start"]')];
+        expect(starts.map((row) => row.style.getPropertyValue("--cue-sheet-rail"))).toEqual([
+            "var(--cue-sheet-rail-right)",
+            "linear-gradient(var(--cue-sheet-rail-right), var(--cue-sheet-rail-left))",
+            "var(--cue-sheet-rail-center)",
+        ]);
+        expect(screen.getByText("中距離，右邊")).toBeInTheDocument();
+    });
+
     it('should apply custom styles to inline markers', () => {
         const text = "Hello [[WORLD]]";
         const configs = [
