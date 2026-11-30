@@ -3,9 +3,32 @@ import io
 import zipfile
 import sys
 import types
+from urllib.parse import unquote
+
+import pytest
 from routers import export as export_router
 from docx import Document
 from docx.oxml.ns import qn
+
+
+@pytest.mark.parametrize(("route", "payload"), [
+    ("docx", {"text": "測試台詞"}),
+    ("production-script/docx", {"chapters": []}),
+    ("report/docx", {"columns": ["類別", "內容", "行號"], "rows": []}),
+    ("report/v2/docx", {"columns": ["台詞"], "rows": [["測試台詞"]]}),
+])
+def test_docx_exports_support_chinese_filenames(client, route, payload):
+    response = client.post(
+        f"/api/export/{route}",
+        headers={"X-User-ID": "u_export"},
+        json={"title": "中文 台本", **payload},
+    )
+
+    assert response.status_code == 200
+    assert unquote(response.headers["content-disposition"]) == "attachment; filename*=UTF-8''中文 台本.docx"
+    document = Document(io.BytesIO(response.content))
+    if route == "docx":
+        assert [paragraph.text for paragraph in document.paragraphs] == ["中文 台本", "測試台詞"]
 
 
 def test_production_docx_applies_reference_styles(client):

@@ -52,9 +52,18 @@ class ReportDocxRequest(BaseModel):
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
-def _safe_filename(name: str, ext: str) -> str:
+def _safe_filename(name: Optional[str], ext: str) -> str:
     safe = "".join(c for c in (name or "script") if c.isalnum() or c in "-_ ")
     return f"{safe or 'script'}.{ext}"
+
+
+def _docx_download(data: bytes, title: Optional[str]) -> StreamingResponse:
+    filename = quote(_safe_filename(title, "docx"))
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+    )
 
 
 def _build_xlsx(columns: List[str], data_rows: list) -> bytes:
@@ -502,12 +511,7 @@ async def export_script_docx(
     _uid: str = Depends(get_current_user_id),
 ):
     docx_bytes = _build_docx_from_html(req.title or "Script", req.text)
-    filename = _safe_filename(req.title, "docx")
-    return StreamingResponse(
-        io.BytesIO(docx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return _docx_download(docx_bytes, req.title)
 
 
 @router.post("/production-script/docx")
@@ -516,12 +520,7 @@ def export_production_script_docx(
     _uid: str = Depends(get_current_user_id),
 ):
     docx_bytes = build_production_script_docx(req)
-    filename = quote(_safe_filename(req.title, "docx"))
-    return StreamingResponse(
-        io.BytesIO(docx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
-    )
+    return _docx_download(docx_bytes, req.title)
 
 
 @router.post("/google-docs")
@@ -856,12 +855,7 @@ async def export_report_v2_docx(
     _uid: str = Depends(get_current_user_id),
 ):
     docx_bytes = _build_table_v2_docx(req.doc_title or req.title or "劇本", req.columns, req.rows)
-    filename = _safe_filename(req.title, "docx")
-    return StreamingResponse(
-        io.BytesIO(docx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return _docx_download(docx_bytes, req.title)
 
 
 @router.post("/report/xlsx")
@@ -885,9 +879,4 @@ async def export_report_docx(
     _uid: str = Depends(get_current_user_id),
 ):
     docx_bytes = _build_report_docx(req.doc_title or req.title or "報表", req.columns, req.rows)
-    filename = _safe_filename(req.title, "docx")
-    return StreamingResponse(
-        io.BytesIO(docx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return _docx_download(docx_bytes, req.title)
