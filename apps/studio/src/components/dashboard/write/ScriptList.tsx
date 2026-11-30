@@ -1,6 +1,6 @@
-import React, { useMemo, useCallback, useRef, memo } from "react";
+import React, { useMemo, useCallback, useEffect, useRef, useState, memo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Trash2, Folder, ChevronRight, FileText, MoreHorizontal, Settings, Globe, FolderInput, ArrowUpDown, ChevronDown, FolderOpen, Plus } from "lucide-react";
+import { Trash2, Folder, ChevronRight, FileText, MoreHorizontal, Settings, Globe, FolderInput, ArrowUpDown, ChevronDown, FolderOpen, Plus, ArrowRightLeft } from "lucide-react";
 import { Button } from "../../ui/button";
 import { FileRow, SortableFileRow } from "../FileRow";
 import {
@@ -26,7 +26,11 @@ import {
     SortableContext,
     verticalListSortingStrategy
 } from '@dnd-kit/sortable';
-import { updateScript } from "../../../lib/api/scripts";
+import { getScript, updateScript } from "../../../lib/api/scripts";
+import { defaultMarkerConfigs } from "../../../constants/defaultMarkerRules";
+import type { BaseScriptApi } from "../../../types/api";
+import type { MarkerConfig } from "../../../types/script";
+import { ScriptTextConversionDialog } from "../../editor/ScriptTextConversionDialog";
 import { isDefaultLikeTheme } from "../../../lib/themeNameUtils";
 import { useI18n } from "../../../contexts/I18nContext";
 import { StudioEmptyStateCard } from "../../common/StudioEmptyStateCard";
@@ -37,6 +41,7 @@ import type { WriteScriptItem } from "../../../types/write";
 interface MarkerThemeOption {
     id: string;
     name?: string;
+    configs?: MarkerConfig[];
     [key: string]: unknown;
 }
 
@@ -105,6 +110,8 @@ const ScriptListRow = memo(function ScriptListRow({
     onRequestDelete,
 }: ScriptListRowProps): React.JSX.Element {
     const { t } = useI18n();
+    const [showTextConversion, setShowTextConversion] = useState(false);
+    const actionsRef = useRef<HTMLButtonElement>(null);
 
     const isChild = (item.depth || 0) > 0;
     const rowClassName = isSelected
@@ -117,6 +124,7 @@ const ScriptListRow = memo(function ScriptListRow({
         expandedPaths.has((item.folder === '/' ? '' : item.folder) + '/' + item.title);
 
     return (
+        <>
         <SortableFileRow
             key={item.id}
             id={item.id}
@@ -238,11 +246,13 @@ const ScriptListRow = memo(function ScriptListRow({
                                 // recurse until the stack overflows, freezing the page.
                                 <DropdownMenu modal={false}>
                                     <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8" aria-label={t("scriptList.actions", "操作選項")}>
+                                        <Button ref={actionsRef} variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8" aria-label={t("scriptList.actions", "操作選項")}>
                                             <MoreHorizontal className="w-4 h-4" />
                                         </Button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-48">
+                                    <DropdownMenuContent align="end" className="w-48" onCloseAutoFocus={(event) => {
+                                        if (showTextConversion) event.preventDefault();
+                                    }}>
                                         <DropdownMenuLabel>{t("scriptList.actions")}</DropdownMenuLabel>
                                         <DropdownMenuSeparator />
 
@@ -275,6 +285,13 @@ const ScriptListRow = memo(function ScriptListRow({
                                                     </DropdownMenuRadioGroup>
                                                 </DropdownMenuSubContent>
                                             </DropdownMenuSub>
+                                        )}
+
+                                        {item.type !== 'folder' && (
+                                            <DropdownMenuItem onSelect={() => setShowTextConversion(true)}>
+                                                <ArrowRightLeft className="mr-2 h-4 w-4" />
+                                                {t("scriptTextConversion.title")}
+                                            </DropdownMenuItem>
                                         )}
 
                                         <DropdownMenuSeparator />
@@ -322,8 +339,50 @@ const ScriptListRow = memo(function ScriptListRow({
                 }
             />
         </SortableFileRow>
+        {showTextConversion && (
+            <SavedScriptTextConversion
+                scriptId={item.id}
+                themes={markerThemes}
+                triggerRef={actionsRef}
+                onClose={() => setShowTextConversion(false)}
+            />
+        )}
+        </>
     );
 });
+
+function SavedScriptTextConversion({ scriptId, themes, triggerRef, onClose }: {
+    scriptId: string;
+    themes: MarkerThemeOption[];
+    triggerRef: React.RefObject<HTMLButtonElement | null>;
+    onClose: () => void;
+}) {
+    const [script, setScript] = useState<BaseScriptApi>();
+    const [loadError, setLoadError] = useState(false);
+    useEffect(() => {
+        let active = true;
+        getScript(scriptId).then((data) => {
+            if (!active) return;
+            if (typeof data.content === "string") setScript(data);
+            else setLoadError(true);
+        }).catch(() => {
+            if (active) setLoadError(true);
+        });
+        return () => { active = false; };
+    }, [scriptId]);
+
+    const sourceTheme = themes.find((theme) => theme.id === (script?.markerThemeId || "default"));
+    return (
+        <ScriptTextConversionDialog
+            content={script?.content}
+            loadError={loadError}
+            sourceConfigs={sourceTheme?.configs ?? defaultMarkerConfigs}
+            themes={themes}
+            triggerRef={triggerRef}
+            onClose={onClose}
+        />
+    );
+}
 
 export const ScriptList = memo(function ScriptList({
     loading,

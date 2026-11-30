@@ -467,7 +467,7 @@ class OrganizationRequestsResponse(BaseModel):
 
 class MarkerTheme(MarkerThemeBase):
     id: str
-    ownerId: str
+    ownerId: Optional[str] = None
     owner: Optional[UserPublic] = None
     createdAt: int
     updatedAt: int

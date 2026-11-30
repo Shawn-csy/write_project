@@ -34,7 +34,7 @@ interface MarkerSettingsHeaderProps {
   themeBadge: string;
   onSwitchTheme: (id: string) => void;
   onCreateTheme: () => void;
-  onOpenThemeDetails: () => void;
+  onOpenThemeDetails?: () => void;
   onOpenPublicity?: () => void;
   publicityLabel?: string;
   onDeleteTheme?: () => void;
@@ -113,7 +113,7 @@ export function MarkerSettingsHeader({
                 {t("appearance.multiTrackRenderer")}
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onOpenThemeDetails}>{t("markerStudio.themeDetails", "主題名稱與說明…")}</DropdownMenuItem>
+              {onOpenThemeDetails ? <DropdownMenuItem onClick={onOpenThemeDetails}>{t("markerStudio.themeDetails", "主題名稱與說明…")}</DropdownMenuItem> : null}
               {onOpenPublicity ? <DropdownMenuItem onClick={onOpenPublicity}>{publicityLabel}</DropdownMenuItem> : null}
               {onDeleteTheme ? (
                 <>

@@ -1,0 +1,135 @@
+{
+  "id": "system-cypar-text",
+  "name": "CYPAR 相容",
+  "description": "讀寫 CYPAR 台本工具的純文字標記。",
+  "configs": [
+    {
+      "id": "rule-numbered-chapter-title",
+      "label": "章節",
+      "type": "block",
+      "isBlock": true,
+      "matchMode": "regex",
+      "regex": "^(第[零〇一二三四五六七八九十百千兩萬0-9０-９]+章(?:[ 　]+.+)?)$",
+      "parseAs": "scene_heading",
+      "mapFields": {
+        "text": "$1"
+      },
+      "priority": 1000,
+      "style": {
+        "fontWeight": "bold"
+      }
+    },
+    {
+      "id": "cypar-scene",
+      "label": "場景",
+      "type": "block",
+      "isBlock": true,
+      "matchMode": "prefix",
+      "start": "場景：",
+      "v2EventKind": "stage_direction",
+      "priority": 950,
+      "style": {
+        "fontWeight": "bold"
+      }
+    },
+    {
+      "id": "rule-position",
+      "label": "方位",
+      "type": "block",
+      "isBlock": true,
+      "matchMode": "prefix",
+      "start": "方位：",
+      "v2EventKind": "stage_direction",
+      "v2TrackId": "sfx",
+      "priority": 940,
+      "style": {
+        "fontWeight": "bold"
+      }
+    },
+    {
+      "id": "rule-se-single",
+      "label": "SE 音效",
+      "type": "block",
+      "isBlock": true,
+      "matchMode": "prefix",
+      "start": "SE：",
+      "v2EventKind": "sfx",
+      "v2TrackId": "sfx",
+      "productionWord": {
+        "target": "effect"
+      },
+      "priority": 930,
+      "style": {
+        "backgroundColor": "var(--marker-color-pastel-rose)"
+      }
+    },
+    {
+      "id": "cypar-amb",
+      "label": "AMB 環境聲",
+      "type": "block",
+      "isBlock": true,
+      "matchMode": "prefix",
+      "start": "AMB：",
+      "v2EventKind": "sfx",
+      "v2TrackId": "sfx",
+      "priority": 920,
+      "style": {
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "id": "cypar-bgm",
+      "label": "BGM 背景音樂",
+      "type": "block",
+      "isBlock": true,
+      "matchMode": "prefix",
+      "start": "BGM：",
+      "v2EventKind": "bgm",
+      "v2TrackId": "sfx",
+      "priority": 910,
+      "style": {
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "id": "cypar-pause",
+      "label": "停頓",
+      "type": "block",
+      "isBlock": true,
+      "matchMode": "prefix",
+      "start": "停頓：",
+      "v2EventKind": "stage_direction",
+      "productionWord": {
+        "target": "pause"
+      },
+      "priority": 900,
+      "style": {
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "id": "rule-tone-general",
+      "label": "語氣與動作",
+      "type": "inline",
+      "matchMode": "enclosure",
+      "start": "（",
+      "end": "）",
+      "priority": 890,
+      "style": {
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "id": "cypar-performance",
+      "label": "演出指示",
+      "type": "inline",
+      "matchMode": "enclosure",
+      "start": "【",
+      "end": "】",
+      "priority": 880,
+      "style": {
+        "fontWeight": "bold"
+      }
+    }
+  ]
+}

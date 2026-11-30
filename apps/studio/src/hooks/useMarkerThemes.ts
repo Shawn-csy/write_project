@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { defaultMarkerConfigs } from "../constants/defaultMarkerRules";
+import { CYPAR_MARKER_THEME } from "../constants/builtInMarkerThemes";
 import { apiCall as serviceApiCall } from "../services/settingsApi";
 import { normalizeMarkerConfigsSchema } from "../lib/markerThemeCodec";
 import { validateMarkerConfigs } from "../lib/markerConfigValidation";
@@ -37,29 +38,30 @@ export function useMarkerThemes(
         () => ({ id: DEFAULT_THEME_ID, name: '預設主題 (Default)', configs: systemDefaultConfigs }),
         [systemDefaultConfigs]
     );
-    const withDefaultTheme = useCallback((themes: MarkerTheme[] = []) => {
+    const withBuiltInThemes = useCallback((themes: MarkerTheme[] = []) => {
         const normalizedThemes = Array.isArray(themes) ? themes : [];
         const withoutDefault = normalizedThemes.filter(
             (t) => t?.id !== DEFAULT_THEME_ID && !isDefaultLikeTheme(t, { includeDefaultId: false })
         );
         const dedupById: MarkerTheme[] = [];
-        const seen = new Set([DEFAULT_THEME_ID]);
+        const seen = new Set([DEFAULT_THEME_ID, CYPAR_MARKER_THEME.id]);
         for (const theme of withoutDefault) {
             if (!theme?.id || seen.has(theme.id)) continue;
             seen.add(theme.id);
             dedupById.push(theme);
         }
-        return [defaultTheme, ...dedupById];
+        return [defaultTheme, CYPAR_MARKER_THEME, ...dedupById];
     }, [defaultTheme]);
-    const normalizeThemeList = useCallback((themes: MarkerTheme[] | null | undefined) => withDefaultTheme(
+    const normalizeThemeList = useCallback((themes: MarkerTheme[] | null | undefined) => withBuiltInThemes(
         (Array.isArray(themes) ? themes : []).map((theme) => ({
             ...theme,
             id: String(theme?.id || ""),
             configs: normalizeMarkerConfigsSchema(theme?.configs) as MarkerConfig[],
         }))
-    ), [withDefaultTheme]);
+    ), [withBuiltInThemes]);
     const [markerThemes, setMarkerThemesState] = useState<MarkerTheme[]>([
         { id: DEFAULT_THEME_ID, name: '預設主題 (Default)', configs: NORMALIZED_DEFAULT_CONFIGS },
+        CYPAR_MARKER_THEME,
     ]);
     const [currentThemeId, setCurrentThemeIdState] = useState(DEFAULT_THEME_ID);
     const [pendingLayoutPersist, setPendingLayoutPersist] = useState<{ id: string; layoutConfig: LayoutConfig } | null>(null);
@@ -129,6 +131,7 @@ export function useMarkerThemes(
 
     // Update CURRENT theme's configs
     const setMarkerConfigs = useCallback(async (newConfigs: MarkerConfig[]) => {
+        if (currentThemeId === CYPAR_MARKER_THEME.id) throw new Error("系統主題為唯讀");
         const normalizedConfigs = normalizeMarkerConfigsSchema(newConfigs) as MarkerConfig[];
         const errors = validateMarkerConfigs(normalizedConfigs);
         if (errors.length > 0) throw new Error(errors.join("\n"));
@@ -217,6 +220,7 @@ export function useMarkerThemes(
     }, [apiCall, currentThemeId, currentUser, markerConfigs, markerThemes, normalizeThemeList]);
 
     const deleteTheme = useCallback(async (id: string) => {
+        if (id === CYPAR_MARKER_THEME.id) return;
         if (markerThemes.length <= 1) return; // Prevent deleting last theme
         const newThemes = markerThemes.filter(t => t.id !== id);
         setMarkerThemes(newThemes);
@@ -230,6 +234,7 @@ export function useMarkerThemes(
     }, [apiCall, currentThemeId, currentUser, markerThemes, setCurrentThemeId, setMarkerThemes]);
 
     const renameTheme = useCallback((id: string, newName: string) => {
+        if (id === CYPAR_MARKER_THEME.id) return;
         const newThemes = markerThemes.map(t => 
             t.id === id ? { ...t, name: newName } : t
         );
@@ -241,6 +246,7 @@ export function useMarkerThemes(
     }, [apiCall, currentUser, markerThemes, setMarkerThemes]);
 
     const updateThemePublicity = useCallback(async (id: string, isPublic: boolean) => {
+        if (id === CYPAR_MARKER_THEME.id) return;
         const newThemes = markerThemes.map(t => 
             t.id === id ? { ...t, isPublic } : t
         );
@@ -252,6 +258,7 @@ export function useMarkerThemes(
     }, [apiCall, currentUser, markerThemes, normalizeThemeList]);
 
     const updateThemeDescription = useCallback(async (id: string, description: string) => {
+        if (id === CYPAR_MARKER_THEME.id) return;
         const newThemes = markerThemes.map(t => 
           t.id === id ? { ...t, description } : t
         );
@@ -279,6 +286,7 @@ export function useMarkerThemes(
     }, [markerThemes, currentThemeId]);
 
     const updateThemeLayoutConfig = useCallback((id: string, config: LayoutConfig) => {
+        if (id === CYPAR_MARKER_THEME.id) return;
         const normalized = normalizeLayoutConfig(config);
         const stripped = { ...normalized, routingRules: [] };
         // Immediate state update so UI is responsive

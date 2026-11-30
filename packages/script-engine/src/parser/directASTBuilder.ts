@@ -1,3 +1,4 @@
+import { POSITION_MARKER_ID, parsePositionCue } from "../document/positionCue";
 /**
  * Ported from src/lib/importPipeline/directASTBuilder.ts
  * Changes: replaced parseInline import from Parsimmon version to engine inlineParser.
@@ -26,6 +27,7 @@ export class DirectASTBuilder {
   inlineMarkers: MarkerConfig[];
   rangeGroups: Record<string, RangeGroup>;
   _hitCounts: Map<string, number>;
+  positionPrefix?: string;
 
   constructor(markerConfigs: MarkerConfig[] = []) {
     this.configs = markerConfigs.map((c) => ({ ...c }));
@@ -33,6 +35,8 @@ export class DirectASTBuilder {
     this.inlineMarkers = this.configs.filter((c) => isInlineLike(c));
     this.rangeGroups = {};
     this._hitCounts = new Map();
+    this.positionPrefix = this.configs.find((marker) =>
+      marker.id === POSITION_MARKER_ID && marker.matchMode === "prefix")?.start;
     for (const marker of this.configs) {
       if (marker.matchMode === "range" && marker.start && marker.end) {
         this.rangeGroups[marker.id] = {
@@ -209,12 +213,25 @@ export class DirectASTBuilder {
     }
 
     const markerNode = this._matchBlockMarker(trimmed, lineNumber);
-    if (markerNode) return markerNode;
+    if (markerNode) {
+      if (markerNode.layerType === POSITION_MARKER_ID && !markerNode.rangeRole && this.positionPrefix) {
+        markerNode.positionCue = parsePositionCue(markerNode.text ?? "") ?? null;
+      }
+      return markerNode;
+    }
+
+    const inline = this._parseInlineContent(trimmed);
+    const positionCue = this.positionPrefix &&
+      this._matchLeadingToken(trimmed, this.positionPrefix) &&
+      inline.length === 1 && inline[0].id === POSITION_MARKER_ID
+      ? parsePositionCue(inline[0].content) ?? null
+      : undefined;
 
     return {
       type: "action",
       text: trimmed,
-      inline: this._parseInlineContent(trimmed),
+      inline,
+      ...(positionCue !== undefined ? { positionCue } : {}),
       lineStart: lineNumber + 1,
       lineEnd: lineNumber + 1,
       raw: line,

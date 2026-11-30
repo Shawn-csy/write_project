@@ -1,6 +1,32 @@
 
 import json
 
+from crud_ops.themes import CYPAR_MARKER_THEME
+
+
+def test_builtin_marker_theme_is_persisted_and_readable_in_a_script(client):
+    headers = {"X-User-ID": "author_1"}
+    theme_id = CYPAR_MARKER_THEME["id"]
+    base = {"title": "Themed script", "content": "第一章　開場\n方位：左・貼耳・高"}
+    reserved = client.post("/api/themes", json={"id": theme_id, "name": "Override"}, headers=headers)
+    assert reserved.status_code == 409
+
+    another = client.post("/api/scripts", json=base, headers=headers).json()
+    updated = client.put(f"/api/scripts/{another['id']}", json={"markerThemeId": theme_id}, headers=headers)
+    assert updated.status_code == 200
+    assert updated.json()["markerThemeId"] == theme_id
+
+    created = client.post("/api/scripts", json={**base, "markerThemeId": theme_id, "isPublic": True}, headers=headers)
+    assert created.status_code == 200
+    script = created.json()
+    assert script["markerThemeId"] == theme_id
+    assert json.loads(script["markerTheme"]["configs"]) == CYPAR_MARKER_THEME["configs"]
+
+    public_script = client.get(f"/api/public-scripts/{script['id']}")
+    assert public_script.status_code == 200
+    assert json.loads(public_script.json()["markerTheme"]["configs"]) == CYPAR_MARKER_THEME["configs"]
+    assert client.put(f"/api/themes/{theme_id}", json={"name": "Override"}, headers=headers).status_code == 404
+
 def test_public_script_author_settings(client):
     """Test validity of author settings in public scripts"""
     author_id = "author_1"

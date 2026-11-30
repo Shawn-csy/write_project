@@ -11,6 +11,7 @@ import { lazyWithRefreshRetry } from "../../lib/lazyWithRefreshRetry";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
 import { useI18n } from "../../contexts/I18nContext";
 import { useAuth } from "../../contexts/AuthContext";
+import { CYPAR_MARKER_THEME } from "../../constants/builtInMarkerThemes";
 import type { MarkerConfig } from "../../types/script";
 import type { LayoutConfig } from "../../lib/v2";
 
@@ -70,7 +71,8 @@ export function MarkerSettings({ sectionRef }: MarkerSettingsProps): React.JSX.E
     presentationLayoutConfig,
     setPresentationLayoutConfig,
   } = useSettings();
-  const readOnly = !isAdmin && currentThemeId === "default";
+  const isCyparPreset = currentThemeId === CYPAR_MARKER_THEME.id;
+  const readOnly = isCyparPreset || (!isAdmin && currentThemeId === "default");
 
   const [viewMode, setViewMode] = useState<MarkerViewMode>("ui");
   const markerState = useMarkerSettingsState({
@@ -151,7 +153,7 @@ export function MarkerSettings({ sectionRef }: MarkerSettingsProps): React.JSX.E
   );
   const statusText = formatSaveStatus({ isSaving, parseError, isDirty: anyDirty, lastSavedAt, t });
   const currentTheme = markerThemes.find((theme) => theme.id === currentThemeId);
-  const canDeleteTheme = markerThemes.length > 1 && currentTheme?.id !== "default";
+  const canDeleteTheme = markerThemes.length > 1 && !isCyparPreset && currentTheme?.id !== "default";
   const themeLabel = (theme: { id?: string; name?: string } | undefined) => {
     if (!theme) return "";
     if (theme.id === "default") return t("markerThemeHeader.systemDefault");
@@ -193,8 +195,8 @@ export function MarkerSettings({ sectionRef }: MarkerSettingsProps): React.JSX.E
             switchTheme(id);
           }}
           onCreateTheme={() => setThemeCreateOpen(true)}
-          onOpenThemeDetails={() => setThemeMoreOpen(true)}
-          onOpenPublicity={currentUser && currentTheme ? () => setThemePublicityOpen(true) : undefined}
+          onOpenThemeDetails={isCyparPreset ? undefined : () => setThemeMoreOpen(true)}
+          onOpenPublicity={currentUser && currentTheme && !isCyparPreset ? () => setThemePublicityOpen(true) : undefined}
           publicityLabel={currentTheme?.isPublic ? t("markerThemeHeader.setPrivateTitle") : t("markerThemeHeader.setPublicTitle")}
           onDeleteTheme={canDeleteTheme ? () => setThemeDeleteOpen(true) : undefined}
           onOpenLayout={() => setLayoutEditorOpen(true)}

@@ -13,6 +13,7 @@ import { DEFAULT_READING_FONT, DEFAULT_UI_FONT, normalizeReadingFont, normalizeU
 import { DEFAULT_READER_DISPLAY_PREFERENCES as RDPD } from "@write/script-reader-renderer";
 
 import { useMarkerThemes } from "../hooks/useMarkerThemes";
+import { CYPAR_MARKER_THEME } from "../constants/builtInMarkerThemes";
 import { usePersistentState } from "../hooks/usePersistentState";
 import { normalizeThemeConfigs } from "../lib/markerThemeCodec";
 import type { MarkerTheme } from "../hooks/useMarkerThemes";
@@ -416,7 +417,7 @@ export function SettingsProvider({
                           // Validate currentThemeId
                           const targetId = typeof s.currentThemeId === "string" ? s.currentThemeId : "default";
                           const themeExists = realThemes.find(t => t.id === targetId);
-                          if (themeExists) {
+                          if (themeExists || targetId === CYPAR_MARKER_THEME.id) {
                               themes.setCurrentThemeId(targetId);
                           } else {
                               themes.setCurrentThemeId('default');
@@ -425,6 +426,8 @@ export function SettingsProvider({
                           // Fallback to settings bundle if API returned nothing (rare)
                           themes.setMarkerThemes(s.markerThemes as MarkerTheme[]);
                           if (typeof s.currentThemeId === "string") themes.setCurrentThemeId(s.currentThemeId);
+                      } else if (s.currentThemeId === CYPAR_MARKER_THEME.id) {
+                          themes.setCurrentThemeId(CYPAR_MARKER_THEME.id);
                       }
                   } else {
                       // CLOUD IS EMPTY: Push current local settings to cloud

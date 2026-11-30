@@ -1,5 +1,7 @@
 /** Canonical AST types for the script engine. */
 
+import type { PositionCue } from "./positionCue";
+
 export interface MarkerConfig {
   id: string;
   type?: string;
@@ -53,6 +55,8 @@ export interface AstNode {
   markerType?: string;
   label?: string;
   inlineLabel?: InlineToken[];
+  /** A standalone position marker with free-form text ends the current span. */
+  positionCue?: PositionCue | null;
   [key: string]: unknown;
 }
 
