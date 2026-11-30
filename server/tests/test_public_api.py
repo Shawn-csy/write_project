@@ -27,6 +27,23 @@ def test_builtin_marker_theme_is_persisted_and_readable_in_a_script(client):
     assert json.loads(public_script.json()["markerTheme"]["configs"]) == CYPAR_MARKER_THEME["configs"]
     assert client.put(f"/api/themes/{theme_id}", json={"name": "Override"}, headers=headers).status_code == 404
 
+
+def test_creating_private_copy_honors_explicit_default_style(client):
+    headers = {"X-User-ID": "author_1"}
+    original = client.post("/api/scripts", json={
+        "title": "Original", "content": "方位：左", "markerThemeId": CYPAR_MARKER_THEME["id"], "isPublic": True,
+    }, headers=headers).json()
+    response = client.post("/api/scripts", json={
+        "title": "Converted", "content": "@左", "markerThemeId": "default", "isPublic": False,
+    }, headers=headers)
+    assert response.status_code == 200
+    copy = response.json()
+    assert copy["id"] != original["id"]
+    assert copy["markerThemeId"] == "default"
+    assert copy["content"] == "@左"
+    assert client.get(f"/api/public-scripts/{copy['id']}").status_code == 404
+    assert client.get(f"/api/scripts/{original['id']}", headers=headers).json()["content"] == "方位：左"
+
 def test_public_script_author_settings(client):
     """Test validity of author settings in public scripts"""
     author_id = "author_1"

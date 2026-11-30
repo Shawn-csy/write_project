@@ -1,5 +1,7 @@
-import { useId, useMemo, useRef, useState, type RefObject } from "react";
+import { type FormEvent, useId, useMemo, useRef, useState, type RefObject } from "react";
 import type { MarkerConfig } from "@write/script-engine";
+import type { BaseScriptApi } from "../../types/api";
+import { createScriptWithContent } from "../../lib/api/scripts";
 import { useI18n } from "../../contexts/I18nContext";
 import {
   canMapTextMarker,
@@ -19,6 +21,8 @@ interface ThemeOption {
 
 interface Props {
   content?: string;
+  sourceTitle?: string;
+  onOpenCreated?: (script: BaseScriptApi) => void;
   loadError?: boolean;
   sourceConfigs: MarkerConfig[];
   themes: ThemeOption[];
@@ -33,11 +37,13 @@ function markerLabel(rule: MarkerConfig) {
   return rule.label ? `${rule.label} (${syntax})` : syntax;
 }
 
-export function ScriptTextConversionDialog({ content, loadError, sourceConfigs, themes, triggerRef, onClose }: Props) {
+export function ScriptTextConversionDialog({ content, sourceTitle, onOpenCreated, loadError, sourceConfigs, themes, triggerRef, onClose }: Props) {
   const { t } = useI18n();
   const id = useId();
   const [sourceId, setSourceId] = useState("");
   const [targetId, setTargetId] = useState("");
+  const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
   const availableThemes = themes.filter((theme) => theme.configs?.length);
   const selectedSource = availableThemes.find((theme) => theme.id === sourceId);
   const selectedTarget = availableThemes.find((theme) => theme.id === targetId);
@@ -45,8 +51,27 @@ export function ScriptTextConversionDialog({ content, loadError, sourceConfigs, 
   const targets = useMemo(() => textConversionRules(selectedTarget?.configs), [selectedTarget?.configs]);
   const prepared = useMemo(() => content === undefined ? undefined : prepareMarkerText(content, sourceRules), [content, sourceRules]);
 
+  async function createDraft(text: string) {
+    if (!selectedTarget || !onOpenCreated || creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
+    let script: BaseScriptApi;
+    try {
+      const title = sourceTitle || t("liveEditor.untitled");
+      const suffix = selectedTarget.name || selectedTarget.id;
+      script = await createScriptWithContent({
+        title: `${title}（${suffix}）`, content: text, markerThemeId: selectedTarget.id, folder: "/",
+      });
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
+    onClose();
+    onOpenCreated(script);
+  }
+
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open && !creatingRef.current) onClose(); }}>
       <DialogContent
         className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto"
         onCloseAutoFocus={(event) => {
@@ -63,14 +88,14 @@ export function ScriptTextConversionDialog({ content, loadError, sourceConfigs, 
         {prepared ? <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1">
             <label className="text-sm font-medium" htmlFor={`${id}-source`}>{t("scriptTextConversion.source")}</label>
-            <select id={`${id}-source`} className={inputClass} value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
+            <select id={`${id}-source`} className={inputClass} disabled={creating} value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
               <option value="">{t("scriptTextConversion.currentStyle")}</option>
               {availableThemes.map((theme) => <option key={theme.id} value={theme.id}>{theme.name || theme.id}</option>)}
             </select>
           </div>
           <div className="grid gap-1">
             <label className="text-sm font-medium" htmlFor={`${id}-target`}>{t("scriptTextConversion.target")}</label>
-            <select id={`${id}-target`} className={inputClass} value={targetId} onChange={(event) => setTargetId(event.target.value)}>
+            <select id={`${id}-target`} className={inputClass} disabled={creating} value={targetId} onChange={(event) => setTargetId(event.target.value)}>
               <option value="" disabled>{t("scriptTextConversion.chooseTarget")}</option>
               {availableThemes.map((theme) => <option key={theme.id} value={theme.id}>{theme.name || theme.id}</option>)}
             </select>
@@ -87,6 +112,8 @@ export function ScriptTextConversionDialog({ content, loadError, sourceConfigs, 
             prepared={prepared}
             targets={targets}
             onClose={onClose}
+            onCreate={onOpenCreated ? createDraft : undefined}
+            creating={creating}
           />
         ) : (
           <DialogFooter><Button variant="outline" onClick={onClose}>{t("scriptTextConversion.close")}</Button></DialogFooter>
@@ -96,9 +123,11 @@ export function ScriptTextConversionDialog({ content, loadError, sourceConfigs, 
   );
 }
 
-function ConversionPreview({ prepared, targets, onClose }: {
+function ConversionPreview({ prepared, targets, onClose, onCreate, creating }: {
   prepared: ReturnType<typeof prepareMarkerText>;
   targets: MarkerConfig[];
+  onCreate?: (text: string) => Promise<void>;
+  creating: boolean;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -106,6 +135,7 @@ function ConversionPreview({ prepared, targets, onClose }: {
   const previewRef = useRef<HTMLTextAreaElement>(null);
   const [overrides, setOverrides] = useState(() => new Map<string, string>());
   const [templates, setTemplates] = useState(() => new Map<string, string>());
+  const [createError, setCreateError] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | "">("");
   const rows = useMemo(() => prepared.markers.map((marker) => {
     const options = targets.filter((target) => canMapTextMarker(marker, target));
@@ -128,10 +158,21 @@ function ConversionPreview({ prepared, targets, onClose }: {
     }
   }
 
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (creating || !onCreate || !converted.text) return;
+    setCreateError(false);
+    try {
+      await onCreate(converted.text);
+    } catch {
+      setCreateError(true);
+    }
+  }
+
   return (
-    <>
+    <form onSubmit={submit} className="grid gap-4">
       {rows.length > 0 ? (
-        <fieldset className="min-w-0 rounded-md border border-border p-3">
+        <fieldset disabled={creating} className="min-w-0 rounded-md border border-border p-3">
           <legend className="px-1 text-sm font-medium">{t("scriptTextConversion.mapping")}</legend>
           <div className="grid max-h-44 gap-2 overflow-y-auto p-1">
             {rows.map(({ rule, options, target }, index) => {
@@ -154,7 +195,7 @@ function ConversionPreview({ prepared, targets, onClose }: {
                     <option value="">{t("scriptTextConversion.preserve")}</option>
                     {options.map((option) => <option key={option.id} value={option.id}>{markerLabel(option)}</option>)}
                   </select>
-                  {target?.matchMode === "regex" && (
+                  {target?.matchMode === "regex" && !target.textConversionTemplate && (
                     <div className="grid gap-1 sm:col-span-2">
                       <label htmlFor={templateId} className="text-xs text-muted-foreground">{t("scriptTextConversion.template")}</label>
                       <input
@@ -195,12 +236,14 @@ function ConversionPreview({ prepared, targets, onClose }: {
       </div>
 
       <div role="status" className="text-sm text-muted-foreground">
-        {copyStatus && t(`scriptTextConversion.${copyStatus}`)}
+        {creating ? t("scriptTextConversion.creating") : copyStatus && t(`scriptTextConversion.${copyStatus}`)}
       </div>
+      {createError && <p role="alert" className="text-sm text-destructive">{t("scriptTextConversion.createError")}</p>}
       <DialogFooter className="gap-2">
-        <Button variant="outline" onClick={onClose}>{t("scriptTextConversion.close")}</Button>
-        <Button onClick={copy} disabled={!converted.text}>{t("scriptTextConversion.copy")}</Button>
+        <Button type="button" variant="outline" onClick={onClose} disabled={creating}>{t("scriptTextConversion.close")}</Button>
+        <Button type="button" variant="outline" onClick={copy} disabled={!converted.text || creating}>{t("scriptTextConversion.copy")}</Button>
+        {onCreate && <Button type="submit" disabled={!converted.text || creating}>{t("scriptTextConversion.createDraft")}</Button>}
       </DialogFooter>
-    </>
+    </form>
   );
 }

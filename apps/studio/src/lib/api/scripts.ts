@@ -1,6 +1,7 @@
 import { fetchApi } from "./client";
 import type {
   BaseScriptApi,
+  ScriptCreatePayload,
   ScriptCreateResponse,
   ScriptMutationResponse,
   ScriptReorderItem,
@@ -14,6 +15,12 @@ export const createScript = async (title: string, type = "script", folder = "/")
   });
   return res.id;
 };
+
+export const createScriptWithContent = (payload: ScriptCreatePayload & { content: string; markerThemeId: string }) =>
+  fetchApi<BaseScriptApi>("/scripts", {
+    method: "POST",
+    body: JSON.stringify({ ...payload, isPublic: false }),
+  });
 
 export const getUserScripts = async (ownerId?: string): Promise<BaseScriptApi[]> => {
   const qs = ownerId ? `?ownerIdQuery=${encodeURIComponent(ownerId)}` : "";

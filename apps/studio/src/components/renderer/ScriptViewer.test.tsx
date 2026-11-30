@@ -34,6 +34,12 @@ Hello.
 `;
 
 describe("ScriptViewer", () => {
+  it("uses the cue sheet for a theme that specifies it when presentation mode is enabled", () => {
+    scriptRendererSpy.mockClear();
+    render(<ScriptViewer text="你好" markerConfigs={[{ id: "chapter", readingLayout: "cue-sheet" }]} usePresentationRenderer />);
+    expect(scriptRendererSpy).toHaveBeenCalledWith(expect.objectContaining({ cueSheet: true }));
+  });
+
   it("renders without crashing for a plain script text", () => {
     const { container } = render(<ScriptViewer text={sample} />);
     expect(container.querySelector(".script-view-root")).toBeInTheDocument();

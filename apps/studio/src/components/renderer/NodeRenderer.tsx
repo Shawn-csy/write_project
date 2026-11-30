@@ -4,7 +4,7 @@ import { LayerNode } from './nodes/LayerNode';
 import { DualDialogueNode } from './nodes/DualDialogueNode';
 import { SpeechNode } from './nodes/SpeechNode';
 import { RangeNode } from './nodes/RangeNode';
-import { parseInline } from '@write/script-engine';
+import { parseInline, POSITION_MARKER_ID, type PositionCue, type PositionPoint } from '@write/script-engine';
 import type { MarkerConfig } from '../../types/script';
 import type { MarkerConfigLike, InlineNodeLike } from '../../types/renderer';
 import { getRendererNodeKey } from './rendererNodeKey';
@@ -24,6 +24,7 @@ export interface RendererNode {
   inlineEndLabel?: InlineNodeLike[];
   rangeRole?: string;
   layerType?: string;
+  positionCue?: PositionCue | null;
   label?: string;
   endLabel?: string;
   scene_number?: string;
@@ -36,6 +37,7 @@ export interface RendererNode {
 }
 
 export interface NodeRenderContext {
+  cueSheet?: boolean;
   fontSize?: number;
   dialogueFontSize?: number;
   lineHeight?: number;
@@ -117,6 +119,12 @@ export const renderInlineLines = (node: RendererNode, context: NodeRenderContext
   });
 };
 
+function positionRailColor(point?: PositionPoint) {
+  const direction = point?.direction.toLowerCase();
+  const side = direction?.endsWith("left") ? "left" : direction?.endsWith("right") ? "right" : "center";
+  return `var(--cue-sheet-rail-${side})`;
+}
+
 export const NodeRenderer = React.memo(function NodeRenderer({
   node,
   context,
@@ -162,8 +170,39 @@ export const NodeRenderer = React.memo(function NodeRenderer({
   };
 
   switch (node.type) {
-    case 'root':
-      return <>{(node.children || []).map((child, i) => <NodeRenderer key={getRendererNodeKey(child, i)} node={child} context={context} />)}</>;
+    case 'root': {
+      let dialogueNumber = 0;
+      let railColor: string | undefined;
+      return <>{(node.children || []).map((child, index) => {
+        const key = getRendererNodeKey(child, index);
+        if (!context.cueSheet) return <NodeRenderer key={key} node={child} context={context} />;
+        if (child.layerType && hiddenMarkerIds.includes(child.layerType)) return null;
+        if (child.type === "scene_heading") railColor = undefined;
+        const positionStart = child.layerType === POSITION_MARKER_ID;
+        let railBackground = railColor;
+        if (positionStart) {
+          const cue = child.positionCue;
+          railColor = positionRailColor(cue?.mode === "move" ? cue.to : cue?.point);
+          railBackground = cue?.mode === "move"
+            ? `linear-gradient(${positionRailColor(cue.from)}, ${railColor})`
+            : railColor;
+        }
+        const spoken = (child.type === "action" || child.type === "dialogue") && Boolean(child.text?.trim());
+        if (spoken) dialogueNumber++;
+        return (
+          <div
+            key={key}
+            className="cue-sheet-row"
+            data-cue-row={child.type}
+            data-cue-position={railColor ? (positionStart ? "start" : "active") : undefined}
+            style={railBackground ? { "--cue-sheet-rail": railBackground } as React.CSSProperties : undefined}
+          >
+            {spoken && <span className="cue-sheet-number">{dialogueNumber}</span>}
+            <NodeRenderer node={child} context={context} />
+          </div>
+        );
+      })}</>;
+    }
 
     case 'range':
       return (
@@ -304,7 +343,7 @@ export const NodeRenderer = React.memo(function NodeRenderer({
       return (
         <div
           className={`blank-line my-1 ${node.inRange ? 'in-range' : ''}`}
-          style={{ minHeight: '1em', ...safeBlankStyle }}
+          style={{ minHeight: context.cueSheet ? '0.55em' : '1em', ...safeBlankStyle }}
           {...getLineProps(node)}
         />
       );

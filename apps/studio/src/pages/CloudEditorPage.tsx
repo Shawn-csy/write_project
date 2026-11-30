@@ -68,6 +68,10 @@ export default function CloudEditorPage({ scriptManager, navProps }: { scriptMan
 
   return (
     <LiveEditor
+      key={activeCloudScript.id}
+      onOpenConvertedScript={(script) => {
+        navigate(`/edit/${encodeURIComponent(script.id)}?mode=edit`);
+      }}
       scriptId={activeCloudScript.id}
       initialData={activeCloudScript}
       readOnly={isReadMode}

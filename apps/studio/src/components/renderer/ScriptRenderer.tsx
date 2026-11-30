@@ -21,6 +21,7 @@ interface TooltipState {
 }
 
 interface ScriptRendererProps {
+  cueSheet?: boolean;
   ast: RendererNode | { children?: RendererNode[] } | null;
   fontSize?: number;
   dialogueFontSize?: number;
@@ -41,6 +42,7 @@ interface ScriptRendererProps {
 
 export const ScriptRenderer = React.memo(({
   ast,
+  cueSheet = false,
   fontSize = 16,
   dialogueFontSize,
   lineHeight,
@@ -118,6 +120,7 @@ export const ScriptRenderer = React.memo(({
   }, [inlineConfigSignature, normalizedInlineMarkerConfigs]);
 
   const context = useMemo(() => ({
+    cueSheet,
     fontSize,
     dialogueFontSize,
     lineHeight,
@@ -132,7 +135,7 @@ export const ScriptRenderer = React.memo(({
     hiddenMarkerIds,
     whitespaceLabels,
     markerTooltipPrefix: showMarkerTooltip ? t("scriptRenderer.markerTooltipPrefix", "標記") : null,
-  }), [fontSize, dialogueFontSize, lineHeight, filterCharacter, focusMode, focusEffect, focusContentMode, colorCache, markerConfigs, normalizedInlineMarkerConfigs, parseInlineLine, hiddenMarkerIds, whitespaceLabels, showMarkerTooltip, t]);
+  }), [cueSheet, fontSize, dialogueFontSize, lineHeight, filterCharacter, focusMode, focusEffect, focusContentMode, colorCache, markerConfigs, normalizedInlineMarkerConfigs, parseInlineLine, hiddenMarkerIds, whitespaceLabels, showMarkerTooltip, t]);
 
   const markerLabelById = useMemo(() => {
     const map = new Map();
@@ -184,8 +187,8 @@ export const ScriptRenderer = React.memo(({
 
   return (
     <article
-      className={`script-renderer relative${showLineUnderline ? " show-line-underline" : ""}`}
-      style={{ fontFamily: readingFontStack, fontSize, lineHeight }}
+      className={`script-renderer relative${cueSheet ? " cue-sheet" : ""}${showLineUnderline ? " show-line-underline" : ""}`}
+      style={{ fontFamily: readingFontStack, fontSize: cueSheet ? dialogueFontSize ?? fontSize : fontSize, lineHeight }}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
