@@ -9,6 +9,10 @@
 
 共享的解析、渲染、公開 UI、媒體裁切與 PDF 匯出能力放在 `packages/*`，避免 Vite 與 Next 重複實作。
 
+## 程式碼授權
+
+Open Scripts 的原創程式碼與相關開發文件採 [MIT License](LICENSE)。這不包含台本作品、投稿、匯入資料、第三方素材或品牌；各自的權利不變。詳見[授權範圍](LICENSE-SCOPE.md)。
+
 ## 正式架構總覽
 
 ```mermaid
