@@ -1,7 +1,8 @@
 import models
 
 
-def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_session, monkeypatch):
+def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_session, monkeypatch, tmp_path):
+    monkeypatch.setenv("WP_DEMO_APPROVAL_QUEUE_DIR", str(tmp_path))
     monkeypatch.setenv("MCP_LOCAL_API_KEY", "test-local-demo-key-1234567890123456")
     monkeypatch.setenv("MCP_OWNER_ID", "admin-owner")
     headers = {"X-MCP-Key": "test-local-demo-key-1234567890123456"}
@@ -12,6 +13,7 @@ def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_se
         remoteTitle="外部台本",
         status="published",
     ))
+    db_session.add(models.Persona(id="existing-performer", displayName="既有聲演", tags=["聲演"]))
     db_session.add(models.PublicDemoSubmission(
         id="pending-demo",
         scriptType="external",
@@ -20,6 +22,7 @@ def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_se
         scriptUrl="https://example.com/script",
         demoName="待審 Demo",
         demoUrl="https://example.com/pending-audio",
+        voiceActorIds=["existing-performer"],
         status="pending",
         createdAt=1,
     ))
@@ -69,13 +72,26 @@ def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_se
     assert submissions.status_code == 200
     assert submissions.json()["total"] == 1
 
-    reviewed = client.patch(
-        "/api/admin/mcp/demos/submissions/pending-demo/status",
-        headers=headers,
-        json={"status": "approved"},
-    )
+    review_url = "/api/admin/mcp/demos/submissions/pending-demo/status"
+    rejected = client.patch(review_url, headers=headers, json={"status": "rejected"})
+    assert rejected.status_code == 200
+    assert not list(tmp_path.iterdir())
+
+    reviewed = client.patch(review_url, headers=headers, json={"status": "approved"})
     assert reviewed.status_code == 200
     assert reviewed.json()["status"] == "approved"
+    assert reviewed.json()["voiceActorIds"] == ["existing-performer"]
+    markers = list(tmp_path.glob("*.refresh"))
+    assert len(markers) == 1
+    assert client.patch(review_url, headers=headers, json={"status": "approved"}).status_code == 200
+    assert list(tmp_path.glob("*.refresh")) == markers
+
+    edit_url = "/api/admin/mcp/demos/submission/pending-demo/pending-demo"
+    edit = {"sourceKind": "submission", "demoUrl": "https://example.com/pending-audio"}
+    assert client.put(edit_url, headers=headers, json={**edit, "status": "pending"}).status_code == 200
+    assert list(tmp_path.glob("*.refresh")) == markers
+    assert client.put(edit_url, headers=headers, json={**edit, "status": "approved"}).status_code == 200
+    assert len(list(tmp_path.glob("*.refresh"))) == 2
 
 
 def test_local_mcp_demo_routes_require_configured_admin_owner(client, monkeypatch):

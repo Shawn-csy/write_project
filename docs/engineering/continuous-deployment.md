@@ -121,6 +121,8 @@ runner 從自己的 checkout 建置，但兩樣東西必須用正式位置：
 
 main checkout 只負責唯讀解析正式版本，真正建置使用該完整 SHA，避免帶入尚未發布的程式。內容流程持有發布、入口及 Pages 鎖，只有 Pages 產物與狀態紀錄會更新；不執行 API 切流、schema、身份收斂或清理。D1／R2 同步獨立運作。一般 `release.sh pages` 也使用共用 Pages 鎖、固定快照及新的輸出目錄，因此公開內容清空後仍可正常發布後續程式版本。狀態、重試、緊急下架與人工回滾注意事項見 [Pages 操作](public-pages-production.md#published-content-refresh)。
 
-正式主機另可安裝 [Demo 聲演頁刷新 LaunchAgent](../../deploy/launchd/com.shawnup.write-project-demo-voice-refresh.plist.template)。它每兩分鐘檢查已核准 Demo 的名單外聲演，僅當聲演仍公開、正式個人頁回傳 404 時，使用既有 GitHub CLI 登入觸發同一個內容刷新 workflow。多筆缺頁一起刷新，近期或正在執行的刷新會延後重試。其他 HTTP 錯誤會記入 LaunchAgent 日誌；GitHub 排程繼續補抓一般內容更新。
+管理員把 Demo 投稿轉為已核准後，API 會在資料提交且公開快取失效後，向 `/run/wp-demo-approval` 寫入一個空白通知檔。核准使用既有聲演時也會寫入。管理後台和本機 MCP 共用這個行為；重新儲存已核准投稿不會再發出核准通知。
 
-安裝時將 `scripts/ops/refresh-new-demo-voice-actors.py` 複製到獨立 ops runtime，填寫範本的絕對路徑，再用相同 Python 與 GitHub CLI 執行腳本的 `--check`。GitHub CLI 由正式主機的使用者登入，後端無須持有 GitHub 憑證。
+正式主機的 [Demo 核准刷新 LaunchAgent](../../deploy/launchd/com.shawnup.write-project-demo-approval-refresh.plist.template) 在主機 loopback 接收 API 的通知。它只接受佇列中已存在的通知檔，收到後透過主機既有 GitHub CLI 登入觸發同一個內容刷新 workflow。空閒時等待通知，不查詢網站或 API。通知可合併送出，GitHub 接受派送後才清除本批通知，派送失敗會保留重試。後端不持有 GitHub 憑證。
+
+安裝時先建立正式 API 的 `/run/wp-demo-approval` 對應的主機目錄，預設為 `~/.local/state/write-project/demo-approval-queue`。將 `scripts/ops/dispatch-demo-approval-refresh.py` 複製到獨立的 ops runtime，填寫範本的絕對路徑並註冊 LaunchAgent。舊的 `com.shawnup.write-project-demo-voice-refresh` 定時檢查可卸載。

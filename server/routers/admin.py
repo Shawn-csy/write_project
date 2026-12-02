@@ -1,3 +1,4 @@
+from services.demo_publication import request_demo_approval_refresh
 from services.work_participations import profile_review_works
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Request
 from typing import Any, List, Optional
@@ -351,19 +352,22 @@ def update_public_demo_submission_status(
 ):
     if not is_admin_user(db, ownerId):
         raise HTTPException(status_code=403, detail="Not authorized")
-    row = db.query(models.PublicDemoSubmission).filter(models.PublicDemoSubmission.id == submission_id).first()
+    row = db.query(models.PublicDemoSubmission).filter_by(id=submission_id).with_for_update().first()
     if not row:
         raise HTTPException(status_code=404, detail="Demo submission not found")
 
+    approved_now = payload.status == "approved" and row.status != "approved"
     if payload.status == "approved":
         _ensure_manual_voice_actor_personas(db, row)
     row.status = payload.status
     row.reviewedAt = int(time.time() * 1000) if payload.status != "pending" else None
     row.reviewedBy = ownerId if payload.status != "pending" else None
     db.commit()
-    db.refresh(row)
     from routers import public_bundle
     public_bundle.invalidate_public_bundle_cache()
+    if approved_now:
+        request_demo_approval_refresh()
+    db.refresh(row)
     return _serialize_demo_submission(db, row)
 
 
@@ -643,8 +647,9 @@ def update_all_demo(source_kind: str, parent_id: str, demo_id: str, payload: sch
         raise HTTPException(status_code=403, detail="Not authorized")
     if source_kind != payload.sourceKind:
         raise HTTPException(status_code=400, detail="Demo 來源不一致")
+    approved_now = False
     if source_kind == "submission":
-        row = db.query(models.PublicDemoSubmission).filter(models.PublicDemoSubmission.id == demo_id).first()
+        row = db.query(models.PublicDemoSubmission).filter_by(id=demo_id).with_for_update().first()
         if not row:
             raise HTTPException(status_code=404, detail="Demo 不存在")
         row.scriptTitle, row.scriptUrl = payload.scriptTitle, payload.scriptUrl
@@ -653,6 +658,7 @@ def update_all_demo(source_kind: str, parent_id: str, demo_id: str, payload: sch
         selected_actor_ids = list(dict.fromkeys(payload.voiceActorIds))
         row.voiceActorPersonaId = selected_actor_ids[0] if selected_actor_ids else None
         row.voiceActorIds = selected_actor_ids[1:] if selected_actor_ids else []
+        approved_now = payload.status == "approved" and row.status != "approved"
         row.displayName, row.contactEmail, row.status = payload.displayName, payload.contactEmail, payload.status
         if payload.status == "approved":
             _ensure_manual_voice_actor_personas(db, row)
@@ -688,6 +694,8 @@ def update_all_demo(source_kind: str, parent_id: str, demo_id: str, payload: sch
         raise HTTPException(status_code=400, detail="無效的 Demo 來源")
     from routers import public_bundle
     public_bundle.invalidate_public_bundle_cache()
+    if approved_now:
+        request_demo_approval_refresh()
     revalidate_paths = ["/demos", "/voice-actors"]
     if source_kind == "internal": revalidate_paths.append(f"/read/{parent_id}")
     if source_kind == "external":

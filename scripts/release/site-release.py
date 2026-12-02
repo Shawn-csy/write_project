@@ -46,6 +46,16 @@ def publication_mount_args():
             "-v", f"{directory}:/run/wp-publication:ro")
 
 
+def demo_approval_mount_args():
+    directory = Path(os.getenv("WP_DEMO_APPROVAL_QUEUE_HOST") or Path.home() / ".local/state/write-project/demo-approval-queue")
+    if directory.is_symlink():
+        raise RuntimeError("Demo approval notification queue must not be a symlink")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return ("-e", "WP_DEMO_APPROVAL_QUEUE_DIR=/run/wp-demo-approval",
+            "-e", "WP_DEMO_APPROVAL_WAKE_URL=http://host.docker.internal:11092/approval",
+            "-v", f"{directory}:/run/wp-demo-approval")
+
+
 def command(*args, check=True):
     result = subprocess.run(args, text=True, capture_output=True)
     if check and result.returncode:
@@ -332,7 +342,7 @@ def prepare(tag):
                    "-e", "DB_AUTO_CREATE_TABLES=0", "-e", "DB_RUN_LEGACY_MIGRATIONS=0",
                    "-e", f"TRUSTED_PROXY_HOSTNAME={target['edge']}",
                    "-v", f"{data_mount}:/data", "-v", f"{secrets_mount}:/secrets:ro",
-                   *publication_mount_args(),
+                   *publication_mount_args(), *demo_approval_mount_args(),
                    "-v", f"{artifact}:/app/dist:ro", f"write_project-backend:{tag}")
             started.append(target["api"])
         finally:

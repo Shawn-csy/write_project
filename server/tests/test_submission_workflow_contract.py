@@ -359,7 +359,8 @@ def test_public_bundle_includes_single_legacy_demo_actor(db_session):
     demo = next(row for row in rows if row["id"] == "legacy-demo")
     assert demo["voiceActorIds"] == ["current-actor", "legacy-actor"]
 
-def test_demo_submission_is_private_until_approved(client, db_session, monkeypatch):
+def test_demo_submission_is_private_until_approved(client, db_session, monkeypatch, tmp_path):
+    monkeypatch.setenv("WP_DEMO_APPROVAL_QUEUE_DIR", str(tmp_path))
     monkeypatch.setattr(external_router, "fetch_external_public_script_metadata", lambda url: {
         "sourceUrl": url,
         "canonicalUrl": url,
@@ -386,6 +387,7 @@ def test_demo_submission_is_private_until_approved(client, db_session, monkeypat
     })
     assert created.status_code == 200
     item_id = created.json()["submissionId"]
+    assert not list(tmp_path.iterdir())
     assert item_id not in {item["id"] for item in client.get("/api/public-bundle").json()["demoSubmissions"]}
     pending = client.get("/api/admin/public-demo-submissions", headers={"X-User-ID": "admin-owner"})
     assert item_id in {item["id"] for item in pending.json()["items"]}
@@ -397,6 +399,7 @@ def test_demo_submission_is_private_until_approved(client, db_session, monkeypat
     )
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
+    assert len(list(tmp_path.glob("*.refresh"))) == 1
     persona_id = approved.json()["manualVoiceActors"][0]["personaId"]
     persona = db_session.get(Persona, persona_id)
     assert persona.tags == ["聲演"]
