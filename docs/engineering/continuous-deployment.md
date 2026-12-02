@@ -120,3 +120,7 @@ runner 從自己的 checkout 建置，但兩樣東西必須用正式位置：
 `.github/workflows/content-refresh.yml` 提供每約 15 分鐘及手動的內容更新入口，與程式發布共用 `production-deploy` concurrency 和可信任 runner。2026-11-16 正常發布已留下 `complete` 紀錄，內容更新亦已成功完成；新環境仍須先正常發布一個包含新工具且紀錄為 `complete` 的版本。GitHub 排程可能延後，還要計入建置時間。
 
 main checkout 只負責唯讀解析正式版本，真正建置使用該完整 SHA，避免帶入尚未發布的程式。內容流程持有發布、入口及 Pages 鎖，只有 Pages 產物與狀態紀錄會更新；不執行 API 切流、schema、身份收斂或清理。D1／R2 同步獨立運作。一般 `release.sh pages` 也使用共用 Pages 鎖、固定快照及新的輸出目錄，因此公開內容清空後仍可正常發布後續程式版本。狀態、重試、緊急下架與人工回滾注意事項見 [Pages 操作](public-pages-production.md#published-content-refresh)。
+
+正式主機另可安裝 [Demo 聲演頁刷新 LaunchAgent](../../deploy/launchd/com.shawnup.write-project-demo-voice-refresh.plist.template)。它每兩分鐘檢查已核准 Demo 的名單外聲演，僅當聲演仍公開、正式個人頁回傳 404 時，使用既有 GitHub CLI 登入觸發同一個內容刷新 workflow。多筆缺頁一起刷新，近期或正在執行的刷新會延後重試。其他 HTTP 錯誤會記入 LaunchAgent 日誌；GitHub 排程繼續補抓一般內容更新。
+
+安裝時將 `scripts/ops/refresh-new-demo-voice-actors.py` 複製到獨立 ops runtime，填寫範本的絕對路徑，再用相同 Python 與 GitHub CLI 執行腳本的 `--check`。GitHub CLI 由正式主機的使用者登入，後端無須持有 GitHub 憑證。
