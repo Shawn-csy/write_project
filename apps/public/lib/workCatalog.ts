@@ -87,14 +87,16 @@ export function buildWorkCatalog(bundle: WorkBundle) {
     if (!entry.avatar && entry.personaId) {
       entry.avatar = avatarsById[entry.personaId];
     }
+    const catalogRole = (role: string) => role === "配音" ? "聲演" : role;
     const existing = work.credits.find(
       (c) =>
-        c.role === entry.role
+        catalogRole(c.role) === catalogRole(entry.role)
         && ((entry.personaId && c.personaId === entry.personaId) || (c.name.normalize("NFKC") === entry.name.normalize("NFKC") && c.href === entry.href)),
     );
     if (existing) {
       existing.source ||= entry.source;
       existing.avatar ||= entry.avatar;
+      if (!existing.name.includes("（") && entry.name.startsWith(existing.name + "（")) existing.name = entry.name;
     } else {
       work.credits.push(entry);
     }

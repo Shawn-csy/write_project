@@ -1,4 +1,5 @@
 import type { PublicAudioWork, PublicPersona } from "./types";
+import { isWorkVoiceCredit, type Credit } from "./workCardModel";
 
 export interface PublicWorkPerformer {
   name: string;
@@ -31,6 +32,18 @@ function mergePerformers(performers: PublicWorkPerformer[]): PublicWorkPerformer
     existing.socialUrl ||= performer.socialUrl;
   }
   return result;
+}
+
+export function publicCatalogPerformers(credits: readonly Credit[]): PublicWorkPerformer[] {
+  return mergePerformers(credits.filter((credit) => isWorkVoiceCredit(credit.role)).map((credit) => {
+    const href = credit.href || "";
+    return {
+      name: credit.name.replace(/（[^）]*）$/, "").trim() || credit.name,
+      href: /^\/(?!\/)/.test(href) ? href : undefined,
+      socialUrl: /^https?:\/\//i.test(href) ? href : undefined,
+      avatar: credit.avatar ?? undefined,
+    };
+  }));
 }
 
 export function publicDemoPerformers(demo: {

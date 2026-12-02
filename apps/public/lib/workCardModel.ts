@@ -44,3 +44,7 @@ export interface CatalogWork extends WorkSummary {
   credits: Credit[];
   demos: WorkLink[];
 }
+
+export function isWorkVoiceCredit(role: string): boolean {
+  return role === "聲演" || role === "配音" || role === "Demo 聲演";
+}

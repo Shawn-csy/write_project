@@ -9,6 +9,7 @@ import { PublicImage } from "@/components/PublicImage";
 import { PublicCast } from "@/components/PublicWorkDetails";
 import { LinkifiedText } from "@/components/LinkifiedText";
 import { useResourceAgeGate } from "@/lib/useResourceAgeGate";
+import { publicCatalogPerformers } from "@/lib/publicWorkPerformers";
 import { kindNames, type CatalogWork, type WorkKind } from "@/lib/workCardModel";
 
 function isExternalHref(href: string): boolean {
@@ -45,14 +46,7 @@ export function WorkDetail({ work }: { work: CatalogWork }) {
 
   const FallbackIcon = fallbackIconFor(work.kind);
   const showCover = Boolean(work.cover && !imageFailed);
-  const performers = work.credits
-    .filter((c) => c.role === "聲演" || c.role === "配音" || c.role === "Demo 聲演")
-    .map((c) => ({
-      name: c.name.replace(/（[^）]*）$/, "").trim() || c.name,
-      href: isSafeHref(c.href) && c.href.startsWith("/") ? c.href : undefined,
-      socialUrl: isSafeHref(c.href) && isExternalHref(c.href) ? c.href : undefined,
-      avatar: c.avatar ?? undefined,
-    }));
+  const performers = publicCatalogPerformers(work.credits);
 
   const actionLinks = [
     ...(work.primaryHref && work.primaryHref !== `/works/${encodeURIComponent(work.id)}`

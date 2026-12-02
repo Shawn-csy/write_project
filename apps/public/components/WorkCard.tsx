@@ -8,7 +8,8 @@ import { PublicImage } from "./PublicImage";
 import { PublicProfileWorkCard } from "./PublicProfileLayout";
 import { PublicCast } from "./PublicWorkDetails";
 import { LinkifiedText } from "./LinkifiedText";
-import { kindNames, type CatalogWork, type WorkKind } from "@/lib/workCardModel";
+import { publicCatalogPerformers } from "@/lib/publicWorkPerformers";
+import { isWorkVoiceCredit, kindNames, type CatalogWork, type WorkKind } from "@/lib/workCardModel";
 import { workHref } from "@/lib/workIdentity";
 
 function isExternalHref(href: string): boolean {
@@ -33,17 +34,6 @@ function profileWorkTypeFor(kind: WorkKind): "audio" | "game" | "video" | "other
   if (kind === "video") return "video";
   if (kind === "script") return "script";
   return "other";
-}
-
-function voicePerformersOf(work: CatalogWork) {
-  return work.credits
-    .filter((c) => c.role === "聲演" || c.role === "配音" || c.role === "Demo 聲演")
-    .map((c) => ({
-      name: c.name.replace(/（[^）]*）$/, "").trim() || c.name,
-      href: isSafeHref(c.href) && c.href.startsWith("/") ? c.href : undefined,
-      socialUrl: isSafeHref(c.href) && isExternalHref(c.href) ? c.href : undefined,
-      avatar: c.avatar ?? undefined,
-    }));
 }
 
 export function WorkCard({
@@ -72,8 +62,8 @@ export function WorkCard({
   }
 
   const FallbackIcon = fallbackIconFor(work.kind);
-  const roles = [...new Set(work.credits.filter((c) => personaId && c.personaId === personaId).map((c) => c.role))];
-  const performers = voicePerformersOf(work);
+  const roles = [...new Set(work.credits.filter((c) => personaId && c.personaId === personaId && !isWorkVoiceCredit(c.role)).map((c) => c.role))];
+  const performers = publicCatalogPerformers(work.credits);
   const staffCredits = work.credits.filter((c) => c.role !== "製作");
   const hasDetails = Boolean(work.summary || staffCredits.length > 0 || work.links.length > 0 || work.demos.length > 0);
   const showCover = Boolean(work.cover && !imageFailed);

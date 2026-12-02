@@ -55,6 +55,18 @@ describe("public work cards", () => {
     expect(roles).toEqual(["台本", "錄音"]);
   });
 
+  it("keeps the sourced game cast credit when a profile lists the same role", () => {
+    const id = "da53e2d9-d47f-43e6-92d7-2ff3f92a734c";
+    const catalog = buildWorkCatalog({ personas: [{
+      id, displayName: "紗耶", workParticipations: [{
+        id: "credit", title: "末代君主", url: "https://store.steampowered.com/app/1741040/",
+        coverUrl: "", creditRole: "voice_actor", creditedAs: "紗耶", characterName: "凱拉、米婭",
+      }],
+    }] });
+    const credits = catalog.get("steam-1741040")?.credits.filter((credit) => credit.personaId === id);
+    expect(credits).toEqual([expect.objectContaining({ role: "配音", name: "紗耶（凱拉、米婭）", source: expect.any(String) })]);
+  });
+
   it("uses DLsite RJ codes for audio work IDs and unique Twitter handles for author hrefs", () => {
     const person: PublicPersona = {
       id: "3c62fbd1-e653-4b84-9d9c-d33efbe2b898",
