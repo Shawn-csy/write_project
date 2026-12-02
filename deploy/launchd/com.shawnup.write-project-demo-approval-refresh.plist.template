@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>com.shawnup.write-project-demo-voice-refresh</string>
+  <key>Label</key><string>com.shawnup.write-project-demo-approval-refresh</string>
   <key>ProgramArguments</key><array>
     <string>/ABSOLUTE/PYTHON3</string>
-    <string>/ABSOLUTE/OPS/refresh-new-demo-voice-actors.py</string>
+    <string>/ABSOLUTE/OPS/dispatch-demo-approval-refresh.py</string>
+    <string>/ABSOLUTE/QUEUE</string>
+    <string>--port</string><string>11092</string>
     <string>--gh</string>
     <string>/ABSOLUTE/GH</string>
   </array>
-  <key>RunAtLoad</key><true/>
-  <key>StartInterval</key><integer>120</integer>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
   <key>StandardOutPath</key><string>/ABSOLUTE/LOGS/refresh.log</string>
   <key>StandardErrorPath</key><string>/ABSOLUTE/LOGS/refresh.stderr.log</string>
 </dict></plist>
