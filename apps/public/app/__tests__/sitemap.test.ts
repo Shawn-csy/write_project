@@ -94,6 +94,24 @@ describe("sitemap", () => {
     expect(urls).toContain(`${BASE}/author/persona-1`);
   });
 
+  it("lists the canonical handle and keeps UUIDs for authors with a shared handle", async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path) => path === "/public-scripts"
+      ? [
+          makeScript({ id: "s1", persona: { id: "persona-1" } }),
+          makeScript({ id: "s2", persona: { id: "persona-2" } }),
+        ]
+      : { personas: [
+          { id: "persona-1", displayName: "Author A", links: [{ url: "https://x.com/UniqueFixture" }] },
+          { id: "persona-2", displayName: "Author B", website: "https://x.com/SharedFixture" },
+          { id: "persona-3", displayName: "Author C", website: "https://twitter.com/sharedfixture" },
+        ] } as never);
+    const urls = (await getSitemap()).map((e) => e.url);
+    expect(urls).toContain(`${BASE}/author/UniqueFixture`);
+    expect(urls).not.toContain(`${BASE}/author/persona-1`);
+    expect(urls).toContain(`${BASE}/author/persona-2`);
+    expect(urls).not.toContain(`${BASE}/author/SharedFixture`);
+  });
+
   it("excludes owner-fallback author URLs (personaId === ownerId)", async () => {
     vi.mocked(apiFetch).mockResolvedValue([
       makeScript({ persona: { id: "owner-1" }, owner: { id: "owner-1" } }),

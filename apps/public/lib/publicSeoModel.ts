@@ -12,6 +12,7 @@
  * - Tags are indexable but excluded from sitemap by default.
  */
 
+import { authorHref } from "./authorSlug";
 import { BASE_URL } from "./seo";
 
 // ─── Canonical URL builders ───────────────────────────────────────────────────
@@ -24,8 +25,8 @@ export function readUrl(scriptId: string): string {
   return `${BASE_URL}/read/${encodeURIComponent(scriptId)}`;
 }
 
-export function authorUrl(personaId: string): string {
-  return `${BASE_URL}/author/${encodeURIComponent(personaId)}`;
+export function authorUrl(personaId: string, slug?: string): string {
+  return `${BASE_URL}${authorHref(personaId, slug)}`;
 }
 
 export function orgUrl(orgId: string): string {
