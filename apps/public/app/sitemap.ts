@@ -5,6 +5,8 @@ import type { ExternalPublicScript, PublicDemoSubmission, PublicPersona, PublicS
 import type { ProductionResource } from "./resources/ResourcesClient";
 import { externalEntityHref } from "@/lib/externalEntity";
 import { buildDemoCatalog } from "@/lib/demoCatalog";
+import { buildAuthorSlugMap } from "@/lib/authorSlug";
+import { gameResourceProfiles } from "@/lib/gameCatalog";
 import {
   homeUrl,
   readUrl,
@@ -139,8 +141,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const ts = toSitemapDate(newest || undefined, now);
     if (!personaMap.has(item.personaId) || ts > personaMap.get(item.personaId)!) personaMap.set(item.personaId, ts);
   }
+  const authorSlugs = buildAuthorSlugMap([...(externalBundle?.personas ?? []), ...gameResourceProfiles]);
   const authorEntries: MetadataRoute.Sitemap = Array.from(personaMap.entries()).map(([id, ts]) => ({
-    url: authorUrl(id),
+    url: authorUrl(id, authorSlugs.get(id)),
     lastModified: ts,
   }));
 
