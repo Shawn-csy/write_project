@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CoverRenderer } from "@write/public-ui";
 import { BookOpen, Clapperboard, FileText, Gamepad2, Headphones } from "lucide-react";
 import { PublicCatalogWorkCard } from "./PublicCatalogWorkCard";
 import { PublicContentLink, PublicPersonLink } from "./PublicDirectoryDetails";
@@ -54,6 +55,8 @@ export function WorkCard({
         title={work.title}
         url={destinationHref}
         coverUrl={work.cover}
+        coverCrop={work.coverCrop}
+        coverDesign={work.coverDesign}
         workType={profileWorkTypeFor(work.kind)}
         sourceLabel={work.externalLabel || kindNames[work.kind]}
         compact
@@ -149,7 +152,7 @@ export function WorkCard({
       id={work.id}
       className="scroll-mt-20"
       data-work-id={work.id}
-      hasArtwork={showCover}
+      hasArtwork={showCover || Boolean(work.coverDesign)}
       linkArtwork
       artwork={
         <>
@@ -157,9 +160,14 @@ export function WorkCard({
             <PublicImage
               src={work.cover!}
               alt={`${work.title}封面`}
+              crop={work.coverCrop}
               preset="script-cover"
               onError={() => setImageFailed(true)}
             />
+          ) : work.coverDesign ? (
+            <div className="absolute inset-0" aria-hidden="true">
+              <CoverRenderer design={work.coverDesign} title={work.title} compact responsive responsiveFit="contain" />
+            </div>
           ) : (
             <FallbackIcon aria-hidden className="absolute inset-0 m-auto size-8 text-muted-foreground/50" />
           )}

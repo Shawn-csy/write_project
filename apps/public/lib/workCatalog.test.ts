@@ -4,6 +4,18 @@ import type { PublicAudioWork, PublicPersona, PublicWorkParticipation } from "./
 
 describe("public work cards", () => {
   const work = (id: string): PublicAudioWork => ({ id, title: "同名作品", url: `https://example.com/${id}` });
+  it("carries uploaded cover crops and saved designs from internal scripts", () => {
+    const coverCrop = { cx: 0.25, cy: 0.6, zoom: 2 };
+    const coverDesign = {
+      bg: { type: "solid", colorA: "#e9bfaa" },
+      title: { text: "自訂封面文字", direction: "horizontal", font: "serif", size: "md",
+        letterSpacing: 0, effect: "none", color: "#222222", x: 0.5, y: 0.5 },
+    } as const;
+    const catalog = buildWorkCatalog({ scripts: [{ id: "s1", title: "台本",
+      coverUrl: "/media/cover.webp", coverCrop, coverDesign }] });
+    expect(catalog.get("script-s1")).toMatchObject({ cover: "/media/cover.webp", coverCrop, coverDesign });
+  });
+
   it("groups only confirmed editions, keeping each platform and the free excerpt", () => {
     const paid = work("ab1beed0-1359-4b1c-94aa-a61f44795023");
     const free = work("84de9b5e-4827-4b76-8476-f3705349a5cb");

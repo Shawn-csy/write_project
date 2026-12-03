@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { WorkCard } from "./WorkCard";
 
@@ -24,5 +24,37 @@ describe("profile work card credits", () => {
     expect(cast.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/author/saya", "/author/other",
     ]);
+  });
+});
+
+
+describe("script artwork", () => {
+  const work = {
+    id: "script-1",
+    kind: "script",
+    title: "微小告白",
+    coverDesign: {
+      bg: { type: "solid", colorA: "#e9bfaa" },
+      title: {
+        text: "自訂封面文字", direction: "horizontal", font: "serif", size: "md",
+        letterSpacing: 0, effect: "none", color: "#222222", x: 0.5, y: 0.5,
+      },
+    },
+    links: [],
+    credits: [],
+    demos: [],
+  } satisfies import("@/lib/workCardModel").CatalogWork;
+
+  it("draws the saved design in standard and compact work cards", () => {
+    const { rerender } = render(<WorkCard work={work} />);
+    expect(screen.getByText("自訂封面文字")).toBeTruthy();
+    rerender(<WorkCard work={work} compact />);
+    expect(screen.getByText("自訂封面文字")).toBeTruthy();
+  });
+
+  it("uses the saved design when the uploaded cover fails to load", () => {
+    render(<WorkCard work={{ ...work, cover: "https://example.com/cover.jpg" }} />);
+    fireEvent.error(screen.getByRole("img", { name: "微小告白封面" }));
+    expect(screen.getByText("自訂封面文字")).toBeTruthy();
   });
 });
