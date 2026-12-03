@@ -1,3 +1,5 @@
+import type { PublicScript } from "./types";
+
 export const kindNames = {
   script: "本站台本",
   external: "外部台本",
@@ -33,7 +35,7 @@ export interface Credit {
   source?: string;
 }
 
-export interface CatalogWork extends WorkSummary {
+export interface CatalogWork extends WorkSummary, Pick<PublicScript, "coverCrop" | "coverDesign"> {
   summary?: string | null;
   subtitle?: string | null;
   isAdult?: boolean;

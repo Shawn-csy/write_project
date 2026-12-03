@@ -102,7 +102,7 @@ export function buildWorkCatalog(bundle: WorkBundle) {
     }
   }
 
-  function add(data: WorkSummary & Partial<Pick<CatalogWork, "summary" | "subtitle" | "isAdult" | "isFree" | "externalHref" | "externalLabel">>) {
+  function add(data: WorkSummary & Partial<Pick<CatalogWork, "summary" | "subtitle" | "isAdult" | "isFree" | "externalHref" | "externalLabel" | "coverCrop" | "coverDesign">>) {
     const existing = works.get(data.id);
     if (existing) return existing;
     const work: CatalogWork = { ...data, links: [], credits: [], demos: [] };
@@ -124,6 +124,8 @@ export function buildWorkCatalog(bundle: WorkBundle) {
       gated: isAdultScript(script) || hasAdultCategory([script.contentRating ?? ""]),
       title: script.title,
       cover: script.coverUrl,
+      coverCrop: script.coverCrop,
+      coverDesign: script.coverDesign,
       summary: cleanScriptSummary(script.synopsis),
       primaryHref: readHref,
     });

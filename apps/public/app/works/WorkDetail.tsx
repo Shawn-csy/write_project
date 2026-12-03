@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CoverRenderer } from "@write/public-ui";
 import { ArrowLeft, BookOpen, Clapperboard, FileText, Gamepad2, Headphones } from "lucide-react";
 import { PublicBrowseMain } from "@/components/PublicBrowseMain";
 import { AdultContentNotice } from "@/components/AdultContentNotice";
@@ -69,7 +70,11 @@ export function WorkDetail({ work }: { work: CatalogWork }) {
         <section className="mb-6 mt-3 grid gap-5 border-b border-border pb-6 md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start">
           <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-muted">
             {showCover ? (
-              <PublicImage src={work.cover!} alt={`${work.title}封面`} preset="script-cover" eager onError={() => setImageFailed(true)} />
+              <PublicImage src={work.cover!} crop={work.coverCrop} alt={`${work.title}封面`} preset="script-cover" eager onError={() => setImageFailed(true)} />
+            ) : work.coverDesign ? (
+              <div className="absolute inset-0" aria-hidden="true">
+                <CoverRenderer design={work.coverDesign} title={work.title} responsive responsiveFit="contain" />
+              </div>
             ) : (
               <FallbackIcon aria-hidden className="absolute inset-0 m-auto size-10 text-muted-foreground/50" />
             )}
