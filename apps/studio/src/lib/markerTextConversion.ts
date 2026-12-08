@@ -6,6 +6,7 @@ import {
   type AstNode,
   type MarkerConfig,
 } from "@write/script-engine";
+import { readProductionWordRule } from "./productionScriptExport";
 
 type RangeRole = NonNullable<AstNode["rangeRole"]>;
 
@@ -158,11 +159,16 @@ export function canMapTextMarker(source: UsedMarker, target: MarkerConfig) {
 }
 
 function semanticKind(rule: MarkerConfig) {
+  const configured = readProductionWordRule(rule).target;
+  if (configured && configured !== "auto" && configured !== "preserve") {
+    return configured === "chapter" ? "scene_heading" : configured;
+  }
   const start = rule.start?.toLowerCase();
   if (["<t>", "#h"].includes(start ?? "")) return "scene_heading";
   if (["@", "/d"].includes(start ?? "")) return "position";
   if (["#se", "/sfx"].includes(start ?? "")) return "effect";
   if (rule.parseAs) return rule.parseAs;
+  if (rule.v2EventKind === "bgm") return "bgm";
   if (rule.v2EventKind === "sfx") return rule.matchMode === "range" ? "continuousEffect" : "effect";
   return undefined;
 }

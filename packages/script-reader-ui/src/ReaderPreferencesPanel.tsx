@@ -43,6 +43,13 @@ export type SegmentRenderProp = (
   groupLabel: string,
 ) => React.ReactNode;
 
+export interface ReaderViewModeControl {
+  label?: string;
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}
+
 export interface ReaderPreferencesPanelProps {
   preferences: ReaderPreferencesState;
   /** Label for the trigger button. Default: "閱讀設定" */
@@ -54,6 +61,8 @@ export interface ReaderPreferencesPanelProps {
    * Keeps this package dependency-free from animation libraries.
    */
   renderSegment?: SegmentRenderProp;
+  /** Optional host-injected view mode switcher rendered inside the preferences panel. */
+  viewModeControl?: ReaderViewModeControl;
 }
 
 export function ReaderPreferencesPanel({
@@ -61,6 +70,7 @@ export function ReaderPreferencesPanel({
   triggerLabel = "閱讀設定",
   align = "end",
   renderSegment,
+  viewModeControl,
 }: ReaderPreferencesPanelProps) {
   const { preferences: prefs, setTheme, setFontSize, setLineHeight, setFontFamily } = preferences;
 
@@ -210,6 +220,40 @@ export function ReaderPreferencesPanel({
                   </div>
                 )}
             </div>
+
+            {/* View mode (optional) */}
+            {viewModeControl && viewModeControl.options.length > 0 && (
+              <div>
+                <div className="text-xs font-medium text-muted-foreground mb-1.5">
+                  {viewModeControl.label || "檢視模式"}
+                </div>
+                {renderSegment
+                  ? renderSegment(
+                      viewModeControl.options,
+                      viewModeControl.value,
+                      viewModeControl.onChange,
+                      viewModeControl.label || "檢視模式",
+                    )
+                  : (
+                    <div className="flex gap-1">
+                      {viewModeControl.options.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => viewModeControl.onChange(opt.value)}
+                          className={`flex-1 text-xs py-1 rounded border transition-colors ${
+                            viewModeControl.value === opt.value
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border/60 text-muted-foreground hover:text-foreground hover:border-border"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            )}
 
             {/* Reset */}
             <div className="pt-1 border-t border-border/40">

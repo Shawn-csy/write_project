@@ -17,8 +17,8 @@ type ScriptRow = { label: string; text: string; kind: "speech" | "cue" | "positi
 type Chapter = { heading: string; details: DetailRow[]; rows: ScriptRow[]; style?: ProductionWordStyle };
 
 export const PRODUCTION_MARKER_TARGETS = [
-  "preserve", "chapter", "speaker", "dialogue", "pause", "position",
-  "effect", "continuousEffect", "background", "performance", "postEffect",
+  "preserve", "chapter", "scene", "speaker", "dialogue", "pause", "position",
+  "effect", "continuousEffect", "background", "bgm", "performance", "postEffect",
 ] as const;
 
 export type ProductionMarkerTarget = typeof PRODUCTION_MARKER_TARGETS[number];
@@ -200,6 +200,8 @@ function mappedNode(node: AstNode, target: ProductionMarkerTarget, text: string,
       return { ...node, type: "action", text: node.raw ?? node.text };
     case "chapter":
       return text ? { ...node, type: "scene_heading", text: withSymbol ?? text } : { ...node, type: "action", text: node.raw };
+    case "scene":
+      return { ...node, cue: { label: symbol ?? "場景", text, kind: "cue" } };
     case "speaker":
       return { ...node, type: "character", text: withSymbol || text || config?.label || node.raw };
     case "dialogue":
@@ -213,6 +215,8 @@ function mappedNode(node: AstNode, target: ProductionMarkerTarget, text: string,
     case "continuousEffect":
     case "background":
       return { ...node, cue: { label: symbol ?? RANGE_SYMBOLS[target][node.rangeRole || "start"], text, kind: "cue", ...(symbol ? { cueTarget: target } : {}) } };
+    case "bgm":
+      return { ...node, cue: { label: symbol ?? RANGE_SYMBOLS.background[node.rangeRole || "start"], text, kind: "cue", ...(symbol ? { cueTarget: "background" } : {}) } };
     case "performance":
       return { ...node, type: "action", text: withSymbol ?? `（${text}）` };
     case "postEffect":

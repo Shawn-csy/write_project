@@ -11,6 +11,9 @@
       "matchMode": "regex",
       "regex": "^(第[零〇一二三四五六七八九十百千兩萬0-9０-９]+章(?:[ 　]+.+)?)$",
       "parseAs": "scene_heading",
+      "productionWord": {
+        "target": "chapter"
+      },
       "mapFields": {
         "text": "$1"
       },
@@ -30,6 +33,9 @@
       "matchMode": "prefix",
       "start": "場景：",
       "v2EventKind": "stage_direction",
+      "productionWord": {
+        "target": "scene"
+      },
       "priority": 950,
       "style": {
         "color": "var(--cue-sheet-scene)",
@@ -49,6 +55,9 @@
       "start": "方位：",
       "v2EventKind": "stage_direction",
       "v2TrackId": "sfx",
+      "productionWord": {
+        "target": "position"
+      },
       "priority": 940,
       "style": {
         "color": "var(--cue-sheet-position)",
@@ -89,6 +98,9 @@
       "start": "AMB：",
       "v2EventKind": "sfx",
       "v2TrackId": "sfx",
+      "productionWord": {
+        "target": "background"
+      },
       "priority": 920,
       "style": {
         "color": "var(--cue-sheet-audio)",
@@ -108,6 +120,9 @@
       "start": "BGM：",
       "v2EventKind": "bgm",
       "v2TrackId": "sfx",
+      "productionWord": {
+        "target": "bgm"
+      },
       "priority": 910,
       "style": {
         "color": "var(--cue-sheet-audio)",
@@ -146,6 +161,9 @@
       "matchMode": "enclosure",
       "start": "（",
       "end": "）",
+      "productionWord": {
+        "target": "performance"
+      },
       "priority": 890,
       "style": {
         "color": "var(--cue-sheet-pause)",
@@ -162,6 +180,9 @@
       "matchMode": "enclosure",
       "start": "【",
       "end": "】",
+      "productionWord": {
+        "target": "postEffect"
+      },
       "priority": 880,
       "style": {
         "color": "var(--cue-sheet-performance)",

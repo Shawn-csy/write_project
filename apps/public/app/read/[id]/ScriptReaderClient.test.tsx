@@ -330,4 +330,36 @@ describe("ScriptReaderClient — toolbar PDF + share contract", () => {
   });
 
   // Share clipboard/prompt paths covered by usePublicReaderShare.test.ts.
+
+  it("switches between 原樣式 and CYPAR 格式 via 閱讀設定 non-destructively", async () => {
+    const user = userEvent.setup();
+    await act(async () => { renderClient(); });
+
+    expect(document.querySelector('[data-cypar-view="true"]')).toBeNull();
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "閱讀設定" }));
+    });
+    const cyparButton = screen.getByRole("button", { name: "CYPAR 格式" });
+    await act(async () => {
+      await user.click(cyparButton);
+    });
+
+    expect(document.querySelector('[data-cypar-view="true"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: "複製純文字" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "下載 .txt" })).not.toBeNull();
+
+    // Marker menu switches to CYPAR markers when in CYPAR view mode
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "顯示/隱藏標記" }));
+    });
+    expect(screen.getByText("SE：音效")).not.toBeNull();
+    await act(async () => {
+      await user.keyboard("{Escape}");
+    });
+
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "切回原樣式" }));
+    });
+    expect(document.querySelector('[data-cypar-view="true"]')).toBeNull();
+  });
 });

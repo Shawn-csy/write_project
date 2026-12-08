@@ -3,9 +3,8 @@
 import { Check, Share2 } from "lucide-react";
 import Link from "next/link";
 import { ReaderToolbar as SharedReaderToolbar } from "@write/script-reader-ui";
-import type { ReaderState } from "@write/script-reader-ui";
+import type { ReaderState, ReaderViewModeControl, SegmentRenderProp } from "@write/script-reader-ui";
 import { useAnimePressFeedback } from "@/lib/motion/useAnimePressFeedback";
-import type { SegmentRenderProp } from "@write/script-reader-ui";
 import { AnimatedSegment } from "@/components/AnimatedSegment";
 
 // Module-level stable ref — no re-creation on render.
@@ -26,9 +25,10 @@ interface Props {
   copied?: boolean;
   onExportPdf?: () => void;
   pdfReady?: boolean;
+  viewModeControl?: ReaderViewModeControl;
 }
 
-export function ReaderToolbar({ readerState, title, onShare, copied, onExportPdf, pdfReady = false }: Props) {
+export function ReaderToolbar({ readerState, title, onShare, copied, onExportPdf, pdfReady = false, viewModeControl }: Props) {
   const sharePress = useAnimePressFeedback<HTMLButtonElement>();
   const pdfPress = useAnimePressFeedback<HTMLButtonElement>();
 
@@ -37,6 +37,7 @@ export function ReaderToolbar({ readerState, title, onShare, copied, onExportPdf
       readerState={readerState}
       contentClassName="w-full px-2 sm:px-4"
       renderSegment={readerSegmentRenderer}
+      viewModeControl={viewModeControl}
       centerSlot={
         title ? (
           <span className="block truncate text-sm text-muted-foreground">{title}</span>

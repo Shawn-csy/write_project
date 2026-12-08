@@ -28,13 +28,15 @@ const messages = {
     "auto": "Use parsing rules",
     "preserve": "Keep original",
     "chapter": "Chapter heading",
+    "scene": "Scene",
     "speaker": "Speaker",
     "dialogue": "Dialogue",
     "pause": "Pause",
     "position": "Position @",
     "effect": "Sound effect #SE",
     "continuousEffect": "Continuous sound effect (by boundary)",
-    "background": "Background audio (by boundary)",
+    "background": "Ambient / Background audio (AMB)",
+    "bgm": "Background music (BGM)",
     "performance": "Performance direction (…)",
     "postEffect": "Post-production effect 【…】",
     "error": "Export failed. Please try again.",
@@ -636,7 +638,13 @@ const messages = {
   },
   "previewPanel": {
     "emptyReadOnly": "This script is empty. Double-click the content area to enter edit mode (mobile supports double tap).",
-    "emptyEditable": "This script is empty. Start typing to begin."
+    "emptyEditable": "This script is empty. Start typing to begin.",
+    "viewModeLabel": "Display format",
+    "viewModeOriginal": "Original",
+    "viewModeCypar": "CYPAR format",
+    "copyCypar": "Copy text",
+    "copiedCypar": "Copied",
+    "downloadCyparTxt": "Download .txt"
   },
   "markerRules": {
     "title": "Marker Rules Quick Guide",

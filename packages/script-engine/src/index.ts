@@ -43,3 +43,17 @@ export type {
   LayerBlock,
   RangeBlock,
 } from "./render/renderTypes";
+
+// format conversion
+export {
+  formatCyparPosition,
+  convertAstToCyparText,
+  convertScriptToCyparText,
+} from "./convert/cyparText";
+export type {
+  CyparSemanticTarget,
+  CyparLineKind,
+  CyparTextLine,
+  CyparAstConversionResult,
+  CyparTextConversionResult,
+} from "./convert/cyparText";

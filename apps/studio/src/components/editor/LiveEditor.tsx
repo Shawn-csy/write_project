@@ -186,6 +186,7 @@ export default function LiveEditor({
           show={s.showPreview}
           readOnly={readOnly}
           content={s.deferredContent}
+          title={s.title}
           type={String(initialData?.type || "script")}
           theme={s.isDarkMode ? "dark" : "light"}
           fontSize={s.fontSize}

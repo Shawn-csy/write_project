@@ -24,6 +24,8 @@ export interface ReaderToolbarProps {
    * Allows animated variants without adding animation dependencies to this package.
    */
   renderSegment?: import("./ReaderPreferencesPanel").SegmentRenderProp;
+  /** Optional view mode switcher rendered inside ReaderPreferencesPanel. */
+  viewModeControl?: import("./ReaderPreferencesPanel").ReaderViewModeControl;
 }
 
 export function ReaderToolbar({
@@ -35,6 +37,7 @@ export function ReaderToolbar({
   renderTocItem,
   contentClassName = "",
   renderSegment,
+  viewModeControl,
 }: ReaderToolbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/95 backdrop-blur">
@@ -55,7 +58,11 @@ export function ReaderToolbar({
             onItemClick={onTocItemClick}
             renderItem={renderTocItem}
           />
-          <ReaderPreferencesPanel preferences={readerState.preferences} renderSegment={renderSegment} />
+          <ReaderPreferencesPanel
+            preferences={readerState.preferences}
+            renderSegment={renderSegment}
+            viewModeControl={viewModeControl}
+          />
           {endSlot}
         </div>
       </div>

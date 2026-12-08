@@ -28,13 +28,15 @@ const messages = {
     "auto": "解析ルールに従う",
     "preserve": "原文を保持",
     "chapter": "章の見出し",
+    "scene": "シーン",
     "speaker": "役名",
     "dialogue": "台詞",
     "pause": "間",
     "position": "位置指定 @",
     "effect": "単発効果音 #SE",
     "continuousEffect": "持続効果音（開始・終了に対応）",
-    "background": "背景音（開始・終了に対応）",
+    "background": "環境音・背景音（AMB）",
+    "bgm": "BGM",
     "performance": "演技指示（…）",
     "postEffect": "ポストプロダクション効果【…】",
     "error": "書き出しに失敗しました。もう一度お試しください。",
@@ -636,7 +638,13 @@ const messages = {
   },
   "previewPanel": {
     "emptyReadOnly": "この台本は空です。内容エリアをダブルクリックすると編集モードに入れます（モバイルはダブルタップ）。",
-    "emptyEditable": "この台本は空です。入力を開始してください。"
+    "emptyEditable": "この台本は空です。入力を開始してください。",
+    "viewModeLabel": "表示形式",
+    "viewModeOriginal": "元の表示",
+    "viewModeCypar": "CYPAR 形式",
+    "copyCypar": "テキストをコピー",
+    "copiedCypar": "コピー済み",
+    "downloadCyparTxt": ".txt をダウンロード"
   },
   "markerRules": {
     "title": "マーカールール早見表",

@@ -28,13 +28,15 @@ const messages = {
     "auto": "依解析規則",
     "preserve": "保留原文",
     "chapter": "章節標題",
+    "scene": "場景",
     "speaker": "角色名",
     "dialogue": "台詞",
     "pause": "停頓",
     "position": "位置指示 @",
     "effect": "單獨音效 #SE",
     "continuousEffect": "持續音效（依起訖）",
-    "background": "背景音（依起訖）",
+    "background": "背景音／環境音（AMB）",
+    "bgm": "背景音樂（BGM）",
     "performance": "演繹指示（…）",
     "postEffect": "後製效果【…】",
     "error": "匯出失敗，請再試一次。",
@@ -636,7 +638,13 @@ const messages = {
   },
   "previewPanel": {
     "emptyReadOnly": "此劇本目前是空白，點兩下內容區即可進入編輯模式（手機支援雙擊觸控）。",
-    "emptyEditable": "此劇本目前是空白，直接開始輸入即可。"
+    "emptyEditable": "此劇本目前是空白，直接開始輸入即可。",
+    "viewModeLabel": "顯示格式",
+    "viewModeOriginal": "原樣式",
+    "viewModeCypar": "CYPAR 格式",
+    "copyCypar": "複製純文字",
+    "copiedCypar": "已複製",
+    "downloadCyparTxt": "下載 .txt"
   },
   "markerRules": {
     "title": "標記規則速查",
