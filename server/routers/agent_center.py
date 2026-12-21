@@ -241,7 +241,12 @@ def delegated_proposals(
     return {"total": query.count(), "items": [delegated_view(row) for row in rows]}
 
 
+class ReviewedAudioCredit(schemas.WorkParticipantInput):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
 class DelegatedDecision(Decision):
+    audioCredits: list[ReviewedAudioCredit] | None = Field(default=None, min_length=1, max_length=100)
     snapshotId: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason: str = Field(min_length=1, max_length=500)
 
@@ -262,7 +267,7 @@ def decide_delegated(
     return _decide(approval_id, payload, background_tasks, db, str(actor), delegate=actor)
 
 
-def execute(row, actor, tasks, db):
+def execute(row, actor, tasks, db, *, audio_credits=None):
     # Explicitly typed dispatch only. No client-selected URL, method or executable.
     from routers import external_public_scripts, mcp_demos, mcp_reviews, public
 
@@ -273,7 +278,9 @@ def execute(row, actor, tasks, db):
 
         if row.operation == "discover_x":
             return discovery.propose_x(discovery.XScript.model_validate(data), tasks, db, actor)
-        return discovery.propose_audio(discovery.AudioWork.model_validate(data), tasks, db, actor)
+        return discovery.apply_audio_proposal(
+            discovery.AudioWork.model_validate(data), tasks, db, actor, reviewed_credits=audio_credits,
+        )
     if row.operation == "review":
         return mcp_reviews.decide(mcp_reviews.Decision.model_validate(data), tasks, db, actor)
     if row.operation == "create_script":
@@ -337,6 +344,15 @@ def _decide(approval_id, payload, background_tasks, db, owner, *, delegate=None)
         raise HTTPException(409, "審核快照已變更，請重新讀取")
     if status(row) != "pending":
         raise HTTPException(409, "申請已失效或已處理")
+    audio_credits = getattr(payload, "audioCredits", None)
+    if delegate is not None and payload.decision == "approve" and row.operation == "discover_audio":
+        if not audio_credits:
+            raise HTTPException(422, "核准 DLsite 音聲前，請一併提交已核對的署名")
+        source = row.current.get("sourceUrl")
+        if not source or any(p.sourceUrl and p.sourceUrl != source for p in audio_credits):
+            raise HTTPException(422, "署名來源須為審核快照上的 DLsite 商品網址")
+    elif audio_credits is not None:
+        raise HTTPException(422, "只有核准 DLsite 音聲作品可提交已核對署名")
     # Row locks protect PostgreSQL. A conditional claim also protects SQLite,
     # where SELECT FOR UPDATE is ignored. No intermediate commit is allowed.
     claimed = (
@@ -369,7 +385,7 @@ def _decide(approval_id, payload, background_tasks, db, owner, *, delegate=None)
         actor.delegated_decider = delegate
         if delegate is not None:
             actor.delegated_snapshot_id = payload.snapshotId
-        result = execute(row, actor, background_tasks, db)
+        result = execute(row, actor, background_tasks, db, audio_credits=audio_credits)
         if row.status != "executed":
             raise HTTPException(409, "操作未執行，請重新送審")
         return result
