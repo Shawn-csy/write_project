@@ -1,3 +1,2 @@
-# Installed separately from the production API. This server is local-only and
-# uses stdio; it does not open a network port.
+# Standalone stdio launcher. The API uses the pin in server/requirements.txt.
 mcp>=2.0.0,<3

@@ -1,12 +1,8 @@
-"""Local stdio MCP server for external scripts, Demo management and moderation.
-
-This process intentionally exposes no HTTP listener. The MCP host launches it as
-a child process, and the server calls only the explicitly scoped admin API
-routes using the local MCP key loaded by the launcher.
-"""
+"""Shared tools for the local stdio launcher and authenticated HTTP transport."""
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 import json
 import logging
 import os
@@ -19,7 +15,7 @@ from typing import Any, Literal
 from mcp.server import MCPServer
 
 
-logging.basicConfig(level=logging.INFO)
+remote_request = ContextVar("remote_request", default=None)
 logger = logging.getLogger("write-project-local-mcp")
 
 mcp = MCPServer("write-project-content")
@@ -37,6 +33,11 @@ def _mcp_key() -> str:
 
 
 def _request(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any] | list[Any]:
+    dispatch = remote_request.get()
+    if dispatch is not None:
+        return dispatch(method, path, payload)
+    if __name__ != "__main__":
+        raise RuntimeError("Missing remote Agent context")
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     request = urllib.request.Request(
         f"{_api_base_url()}{path}",

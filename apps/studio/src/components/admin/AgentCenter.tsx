@@ -173,6 +173,12 @@ export function AgentCenter() {
         {view === "agents" && <Button size="sm" onClick={() => edit()}><Plus />新增 Agent</Button>}
       </div>
     </div>
+    {view === "agents" && <section className="space-y-2 rounded-lg border p-4">
+      <h3 className="font-medium">遠端 MCP 連線</h3>
+      <p className="text-muted-foreground">在正式站為 Muse 和 Dot 各建立一個 Agent。連線類型選 Streamable HTTP。</p>
+      <code className="block select-all break-all rounded bg-muted p-2">https://api-open-scripts.shawnup.com/api/mcp</code>
+      <p className="text-muted-foreground">在 Bearer Token 欄填入該 Agent 的金鑰，或使用自訂標頭 X-MCP-Key。兩種方式擇一。</p>
+    </section>}
     {message && <p role="status">{message}</p>}
     {error && !panel && <p role="alert" className="text-destructive">{error}</p>}
     {loading ? <p role="status">讀取中…</p> : error && !panel ? null : view === "agents" ?
@@ -226,7 +232,7 @@ export function AgentCenter() {
         </>}
         {panel?.kind === "token" && <>
           <DialogHeader><DialogTitle>請保存 {panel.name} 的金鑰</DialogTitle>
-            <DialogDescription>金鑰只顯示這一次。請存入安全的環境變數 MCP_AGENT_TOKEN，勿貼到對話中。</DialogDescription></DialogHeader>
+            <DialogDescription>金鑰只顯示這一次。遠端請存入用戶端的 Bearer Token 欄，本機請設定 MCP_AGENT_TOKEN。勿貼到對話中。</DialogDescription></DialogHeader>
           <code className="select-all break-all rounded bg-muted p-3 text-sm">{panel.token}</code>
           <DialogFooter><Button variant="outline" onClick={async () => {
             try { await navigator.clipboard.writeText(panel.token); setCopied(true); }

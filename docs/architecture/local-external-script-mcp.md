@@ -1,12 +1,20 @@
-# 內容管理本機 MCP
+# 內容管理 MCP
 
-同一個本機 MCP 提供外部公開台本匯入，Demo 管理及後台投稿審核。它不提供劇本本文或刪除操作。
+本機和遠端 MCP 都 提供外部公開台本匯入，Demo 管理及後台投稿審核。它不提供劇本本文或刪除操作。
 
 ## Agent 管理中心
 
 部署後從「超管後台 → 平台 → Agent 管理中心」進入，也可開啟 `/superadmin?section=agents`。側欄數字代表等待管理員決定的 Agent 申請數，不等於網站使用者投稿數。
 
-### 建立與連線
+### Muse、Dot 遠端連線
+
+1. 到 [Agent 管理中心](https://studio-open-scripts.shawnup.com/superadmin?section=agents) 的「Agent 與權限」，為 Muse 和 Dot 各建一個 Agent。先選 read 巡檢，需送審退回或處理回報可選 review，收錄台本需 publish。
+2. 在各用戶端新增 Streamable HTTP 伺服器，網址填 `https://api-open-scripts.shawnup.com/api/mcp`。使用一次顯示的專屬金鑰，勿放入網址、聊天、程式庫或截圖。
+3. Bearer Token 欄只填 `wpa_…`。若用自訂標頭，選 `Authorization: Bearer wpa_…` 或 `X-MCP-Key: wpa_…`，只用一種。遠端不接受環境金鑰或 Studio 登入。
+4. 連線後執行 `get_management_permissions()`，核對兩者 agentId 不同、角色符合預期且 requiresApproval 為 true，再讀取 `get_review_summary()`。寫入均走下方人工核准流程。
+5. 收到 401 請檢查有無重複標頭、換發或遺漏金鑰。403 請確認啟用狀態、管理員資格和 Origin。入口使用無狀態 POST，每次驗證，不提供長連線 GET、OAuth 登入或舊 SSE 入口。用戶端需支援直接設定憑證。遺失金鑰請在 Studio 換發，並同步更新該用戶端。
+
+### 本機建立與連線
 
 1. 在「Agent 與權限」按「新增 Agent」。建議每個客戶端建立獨立身份。預設為唯讀，送交退回或處理回報需審核權限，送交公開內容需發布權限。實際操作仍需管理員核准。
 2. 複製只顯示一次的金鑰，由 MCP 主機的秘密管理功能注入子程序環境變數 `MCP_AGENT_TOKEN`。後端只存金鑰摘要。不要把金鑰貼進聊天、提交到版本庫或當成命令列參數。
@@ -35,7 +43,7 @@
 
 ## 安全邊界
 
-- MCP 使用 `stdio`，由 AI client 在本機啟動子程序，不開 HTTP port。
+- 本機 MCP 使用 `stdio`，由 AI client 在本機啟動子程序，不開 HTTP port。
 - 後端在外部台本的預覽、清單與新增路由、帶金鑰的公開 Demo 投稿，以及 `/api/admin/mcp/demos` 和 `/api/admin/mcp/reviews` 接受 `X-MCP-Key`；一般 admin API 不接受這個 key。
 - 使用舊式環境金鑰時，每個已啟用的角色需要獨立金鑰及共用的 `MCP_OWNER_ID`，且 owner 必須仍是管理員。
 - `add_external_public_script` 預設只回傳預覽；`confirm=true` 送交 Studio 審核。
@@ -110,7 +118,7 @@ Demo 管理：
 
 若要先管理 Dev 站，使用 `scripts/dev/run-local-demo-mcp-dev.sh` 作為 MCP client 的 `command`。它依角色使用獨立的 `MCP_DEV_READ_API_KEY`、`MCP_DEV_REVIEW_API_KEY` 或 `MCP_DEV_LOCAL_API_KEY`，連到 Dev API；不要把正式站的密鑰拿來測試 Dev。
 
-MCP 維持本機 stdio 執行；不要改成公開 SSE 或 Streamable HTTP 服務，除非另行設計 OAuth 與網路存取控制。
+遠端入口由 API 內的 SDK 提供，沿用管理路由與核准機制。請勿轉發本機 stdio 程序或共用環境金鑰。
 
 
 ## 待審管理

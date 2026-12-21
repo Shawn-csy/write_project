@@ -226,11 +226,11 @@ async def get_local_mcp_admin_user_id(
     x_mcp_key: Optional[str] = Header(None, alias="X-MCP-Key"),
     db=Depends(get_db),
 ) -> str:
-    """Authenticate explicitly scoped admin routes via the normal login or local MCP.
+    """Authenticate explicitly scoped admin routes via the normal login or MCP.
 
-    Only routes that depend on this function accept the MCP key. It is disabled
-    unless both a local key and an explicitly configured admin owner exist.
-    The MCP server itself uses stdio, so it does not open a network listener.
+    Only routes that depend on this function accept the MCP key. Each credential
+    must resolve to an enabled Agent with a current administrator owner.
+    The HTTP adapter passes only Studio-issued managed credentials here.
     """
     if x_mcp_key is not None:
         return authenticate_mcp_admin(db, x_mcp_key)

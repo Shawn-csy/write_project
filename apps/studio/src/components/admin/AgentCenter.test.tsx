@@ -45,6 +45,8 @@ it("defaults to read and discards the secret when the one-time dialog closes", a
   render(<AgentCenter />);
   fireEvent.click(screen.getByText("Agent 與權限"));
   await screen.findByText("整理助理");
+  expect(screen.getByText("https://api-open-scripts.shawnup.com/api/mcp")).toBeTruthy();
+  expect(screen.getByText(/X-MCP-Key/)).toBeTruthy();
   fireEvent.click(screen.getByText("新增 Agent"));
   fireEvent.change(screen.getByLabelText("Agent 名稱"), {target:{value:"整理助理"}});
   fireEvent.click(screen.getByText("建立並產生金鑰"));

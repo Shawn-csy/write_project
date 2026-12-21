@@ -15,6 +15,7 @@ from dependencies import get_db
 from rate_limit import limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from mcp_server import remote
 from routers import publication, analysis, scripts, users, orgs, personas, tags, themes, admin, public, seo, media, series, studio, health
 from routers import public_media, public_bundle, export, external_public_scripts, mcp_demos, mcp_reviews, agent_center, management_audit, resource_profiles
 from services.route_contract import (
@@ -142,7 +143,7 @@ def _build_csp_headers(allow_origins: list[str]) -> tuple[str, str]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI()
+    app = FastAPI(lifespan=remote.lifespan)
     app.state.limiter = limiter
     allow_origins = _cors_allow_origins()
     csp_enforced, csp_report_only = _build_csp_headers(allow_origins)
@@ -186,6 +187,8 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
+        if request.url.path == remote.PATH:
+            response.headers["Cache-Control"] = "private, no-store"
         response.headers.setdefault("Content-Security-Policy", csp_enforced)
         response.headers.setdefault("Content-Security-Policy-Report-Only", csp_report_only)
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
@@ -215,6 +218,7 @@ def create_app() -> FastAPI:
     app.include_router(external_public_scripts.router)
     app.include_router(mcp_demos.router)
     app.include_router(mcp_reviews.router)
+    app.include_router(remote.router)
     app.include_router(management_audit.router)
     app.include_router(agent_center.router)
     app.include_router(public.router)

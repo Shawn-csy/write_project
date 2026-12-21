@@ -1,7 +1,7 @@
 # MCP Server 規格文件（歷史草案）
 
 > **注意：本文件不是現行介面規格。**
-> 目前實作是以本機 `stdio` 啟動、負責外部公開台本匯入、Demo 管理與投稿審核的 MCP，請先閱讀
+> 目前實作支援本機 `stdio` 與遠端 Streamable HTTP、負責外部公開台本匯入、Demo 管理與投稿審核的 MCP，請先閱讀
 > [`local-external-script-mcp.md`](./local-external-script-mcp.md)。本文件以下內容保留
 > 早期「遠端 SSE、Personal API Key、讀寫一般劇本 metadata」的規劃，尚未依該規劃實作。
 
@@ -9,13 +9,13 @@
 
 | 項目 | 現況 |
 |---|---|
-| 傳輸 | 本機 `stdio`，由 MCP client 啟動子程序 |
+| 傳輸 | 本機 `stdio` 或遠端 Streamable HTTP `/api/mcp` |
 | 用途 | 預覽與加入外部公開台本；Demo 管理、投稿審核、回報狀態、認領、角色及申請狀態查詢 |
-| 後端認證 | 指定路由依 `X-MCP-Key` 區分唯讀、審核和發布角色 |
+| 後端認證 | 遠端使用獨立 Agent 的 Bearer Token 或 `X-MCP-Key`，沿用唯讀、審核和發布角色 |
 | 寫入保護 | 預覽、`confirm=true` 送審、Studio 管理員核准後執行一次 |
 | 不開放 | 劇本本文、刪除資料、一般劇本 metadata 編輯、公開 SSE |
 
-完整設定與工具說明見 [`內容管理本機 MCP`](./local-external-script-mcp.md)。
+完整設定與工具說明見 [`內容管理 MCP`](./local-external-script-mcp.md)。
 
 以下內容為歷史規劃，不能作為目前 API、MCP client 設定或資料庫結構的依據。
 
