@@ -307,6 +307,13 @@ export const gameCredits: GameCreditsEntry[] = [
       { category: "後製", role: "聲音導演", attribution: "霏筱雨", creditedAs: "霏筱雨", personaId: "331591c8-f769-42c7-ba2d-50c23ccb7c5c", sourceLabel: "本人宣傳貼文存檔", sourceUrl: "https://ww.twstalker.com/FeixiaoyuRain" },
     ],
   },
+  { appId: "3651540", title: "辦公室的窺視",
+    screenshotUrl: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3651540/dc1aad11c6675d91b9ea7841c9e5c03539a9543e/header_tchinese.jpg?t=1797569852",
+    performers: ["柔依"],
+    credits: [
+      { category: "配音", role: "配音", attribution: "柔依（清水杏）", creditedAs: "柔依", personaId: "69cc7352-4313-432e-a446-6b06f702cd8c", sourceLabel: "本人上市公告", sourceUrl: "https://x.com/SLEEPYyawai/status/2133770283379224930" },
+    ],
+  },
 ];
 
 export const additionalGameScreenshots: Readonly<Record<string, string>> = {

@@ -1313,5 +1313,32 @@
       "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/89872386888fc5f3cbadf64bd81e3208e2d87043/ss_89872386888fc5f3cbadf64bd81e3208e2d87043.600x338.jpg?t=1784139117",
       "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/deff675d563dd587bd33bf915afc62ccd85dd8aa/ss_deff675d563dd587bd33bf915afc62ccd85dd8aa.600x338.jpg?t=1784139117"
     ]
+  },
+  "3651540": {
+    "developers": [
+      "HornyDoge"
+    ],
+    "publishers": [
+      "Mango Party"
+    ],
+    "releaseDate": "2026 年 12 月 17 日",
+    "shortDescription": "以神祕公司「萬見」為舞台的探索解謎遊戲，玩家透過蒐集關鍵字、調查同事的秘密及完成任務展開故事。",
+    "audioLanguages": [
+      "繁體中文",
+      "日文",
+      "簡體中文"
+    ],
+    "genres": [
+      "獨立製作",
+      "模擬"
+    ],
+    "screenshots": [
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3651540/ce90eded2d0bc835cbc347d6e8c9fb3e5db66aef/ss_ce90eded2d0bc835cbc347d6e8c9fb3e5db66aef.600x338.jpg?t=1797569852",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3651540/6b14a050a9139143670e5662650be537d79e808f/ss_6b14a050a9139143670e5662650be537d79e808f.600x338.jpg?t=1797569852",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3651540/6ec0d56376780133f39a254955f113a703429960/ss_6ec0d56376780133f39a254955f113a703429960.600x338.jpg?t=1797569852",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3651540/c36c0563c810a81410085c29f370ca510798b0e8/ss_c36c0563c810a81410085c29f370ca510798b0e8.600x338.jpg?t=1797569852",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3651540/b26916993f1ea09498ec96ffa44b8fef51c71649/ss_b26916993f1ea09498ec96ffa44b8fef51c71649.600x338.jpg?t=1797569852",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3651540/840a0cc2d2e321aee1676d8218bd35bf36147654/ss_840a0cc2d2e321aee1676d8218bd35bf36147654.600x338.jpg?t=1797569852"
+    ]
   }
 }
