@@ -359,3 +359,84 @@ def test_delegated_approval_does_not_apply_to_changed_submission(client, db_sess
     assert db_session.get(models.PublicDemoSubmission, "draft").status == "pending"
     assert db_session.get(models.PublicDemoSubmission, "draft").demoUrl == "https://example.com/b"
     assert db_session.query(models.ManagementAudit).filter_by(action="approve", targetId=item["id"]).count() == 0
+
+
+def test_my_history_decisions_and_agent_isolation(client, db_session):
+    muse = agent(client)
+    key = muse["token"]
+    dot = agent(client, "Dot", "approver")["token"]
+    names = {"list_my_approvals", "get_my_approval_detail", "get_my_approval_summary", "list_my_approval_updates"}
+    tools = rpc(client, key, "tools/list", {}).json()["result"]["tools"]
+    assert names <= {t["name"] for t in tools}
+
+    def mine(name, **args):
+        return call(client, key, name, **args)["structuredContent"]
+
+    assert mine("get_my_approval_summary")["total"] == 0
+    initial = mine("list_my_approval_updates")
+    assert initial["items"] == [] and not initial["hasMore"]
+    for action, expected, reason in (("reject", "rejected", "重複收錄"), ("approve", "executed", "來源已確認")):
+        ident = mine("ensure_demo_voice_actor", display_name=action, confirm=True)["approvalId"]
+        assert mine("get_my_approval_detail", approval_id=ident)["status"] == "pending"
+        assert client.post("/api/admin/agent-approvals/" + ident + "/decision", headers=ADMIN,
+                           json={"decision": action, "reason": reason}).status_code == 200
+        detail = mine("get_my_approval_detail", approval_id=ident)
+        assert detail["status"] == expected and detail["reason"] == reason and detail["decidedAt"]
+        assert detail["arguments"]["payload"]["displayName"] == action
+        assert not ({"credential", "ownerId", "decidedBy", "pendingKey"} & detail.keys())
+        assert call(client, dot, "get_my_approval_detail", approval_id=ident)["isError"]
+        assert call(client, dot, "get_approval_status", approval_id=ident)["isError"]
+    assert mine("list_my_approvals", status="rejected")["items"][0]["reason"] == "重複收錄"
+    assert mine("get_my_approval_summary")["counts"] == {
+        "pending": 0, "rejected": 1, "executed": 1, "invalidated": 0, "expired": 0,
+    }
+    assert len(mine("list_my_approval_updates", cursor=initial["nextCursor"])["items"]) == 2
+    assert call(client, dot, "list_my_approvals")["structuredContent"]["total"] == 0
+    assert call(client, dot, "get_my_approval_summary")["structuredContent"]["total"] == 0
+    assert call(client, dot, "list_my_approval_updates")["structuredContent"]["items"] == []
+    path = "/api/admin/mcp/my-approvals"
+    assert client.get(path, headers=ADMIN).status_code == 403
+    assert client.get(path + "/" + ident, headers={"X-MCP-Key": dot}).status_code == 404
+    assert "no-store" in client.get(path, headers={"X-MCP-Key": key}).headers["cache-control"]
+
+
+def test_my_history_time_windows_and_cursor(client, db_session):
+    from datetime import datetime
+
+    row = agent(client, "Dot", "read")
+    key = row["token"]
+    start = int(datetime.fromisoformat("2025-10-01T00:00:00+08:00").timestamp() * 1000)
+    day = 86_400_000
+    for ident, at, state in (("a", start - 1, "executed"), ("b", start, "rejected"),
+                             ("c", start, "invalidated"), ("d", start + day - 1, "pending"),
+                             ("e", start + day, "pending")):
+        db_session.add(models.AgentApproval(
+            id=ident, agentId=row["agent"]["id"], agentName="Dot", role="publish", revision=1,
+            ownerId="admin-owner", credential="secret", operation="discover_audio", status=state,
+            arguments={"payload": {"confirm": True, "previewId": "internal"}, "snapshotDigest": "internal"},
+            current={"title": "作品", "coverDigest": "internal"}, createdAt=at,
+            expiresAt=4102444800000 if ident == "e" else start + day * 2,
+            decidedAt=None if state == "pending" else start + day * 2,
+        ))
+    db_session.commit()
+
+    def mine(name, **args):
+        return call(client, key, name, **args)["structuredContent"]
+
+    dates = {"start_date": "2025-10-01", "end_date": "2025-10-01"}
+    assert mine("get_my_approval_summary", **dates)["total"] == 3
+    page = mine("list_my_approvals", **dates, limit=2)
+    assert [i["approvalId"] for i in page["items"]] == ["d", "c"]
+    assert mine("list_my_approvals", **dates, offset=page["nextOffset"])["items"][0]["approvalId"] == "b"
+    assert mine("list_my_approvals", status="expired")["total"] == 1
+    detail = mine("get_my_approval_detail", approval_id="d")
+    assert "secret" not in str(detail) and "internal" not in str(detail)
+    assert detail["status"] == "expired" and detail["current"]["title"] == "作品"
+    first = mine("list_my_approval_updates", since_ms=start + day * 2, limit=2)
+    assert first["hasMore"] and [i["approvalId"] for i in first["items"]] == ["a", "b"]
+    second = mine("list_my_approval_updates", cursor=first["nextCursor"], limit=2)
+    assert not second["hasMore"] and [i["approvalId"] for i in second["items"]] == ["c", "d"]
+    assert mine("list_my_approval_updates", cursor=second["nextCursor"])["items"] == []
+    assert call(client, key, "list_my_approval_updates", cursor="not-a-cursor")["isError"]
+    assert call(client, key, "list_my_approvals", start_date="2025-10-02", end_date="2025-10-01")["isError"]
+    assert call(client, key, "list_my_approvals", limit=101)["isError"]

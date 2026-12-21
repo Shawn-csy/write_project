@@ -181,7 +181,7 @@ def agent_status(
     response.headers["Cache-Control"] = "no-store"
     if not isinstance(actor, MCPActor):
         raise HTTPException(403, "需要 Agent 金鑰")
-    row = db.query(Approval).filter_by(id=approval_id, agentId=actor.agent_id).first()
+    row = db.query(Approval).filter_by(id=approval_id, agentId=actor.agent_id, ownerId=str(actor)).first()
     if not row:
         raise HTTPException(404, "找不到申請")
     return {"id": row.id, "status": status(row), "reason": row.reason, "expiresAt": row.expiresAt}
