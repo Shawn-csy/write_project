@@ -253,3 +253,82 @@ def test_x_scan_matches_google_file_variants_and_excludes_private_scripts(client
     assert row["matches"][0]["status"] == "catalog"
     assert [i["title"] for i in row["possibleTitles"]] == ["公開測試內容"]
     assert call(client, reader, "scan_x_script_posts", posts=[post] * 26)["isError"]
+
+
+def test_delegated_approval_through_bearer(client, db_session):
+    proposer = agent(client)
+    approver = agent(client, "Dot", "approver")
+    regular = agent(client, "Regular")["token"]
+    key = approver["token"]
+    assert call(client, key, "get_management_permissions")["structuredContent"]["canDecideAgentApprovals"]
+    assert call(client, regular, "list_delegated_approvals")["isError"]
+
+    def submit(credential, submission_id):
+        db_session.add(models.PublicDemoSubmission(
+            id=submission_id, scriptType="external", demoUrl="https://example.com/" + submission_id
+        ))
+        db_session.commit()
+        result = client.patch(f"/api/admin/mcp/demos/submissions/{submission_id}/status",
+                              headers={"X-MCP-Key": credential}, json={"status": "approved"})
+        assert result.status_code == 202, result.text
+        return result.json()["approvalId"]
+
+    own_id = submit(key, "own")
+    other_id = submit(proposer["token"], "other")
+    hidden = call(client, proposer["token"], "ensure_demo_voice_actor", display_name="聲演", confirm=True)
+    hidden_id = hidden["structuredContent"]["approvalId"]
+    result = call(client, key, "list_delegated_approvals")["structuredContent"]
+    assert result["total"] == 1
+    item, = result["items"]
+    assert item["id"] == other_id
+    assert "credential" not in item
+    args = {"snapshot_id": item["snapshotId"], "decision": "approve", "reason": "Verified the source"}
+    for agent_key, ident in ((regular, other_id), (key, own_id), (key, hidden_id)):
+        assert call(client, agent_key, "decide_delegated_approval", approval_id=ident, **args)["isError"]
+    assert call(client, key, "decide_delegated_approval", approval_id=other_id,
+                **{**args, "snapshot_id": "0" * 64})["isError"]
+    assert db_session.get(models.PublicDemoSubmission, "other").status == "pending"
+    assert not call(client, key, "decide_delegated_approval", approval_id=other_id, **args).get("isError")
+    assert call(client, key, "decide_delegated_approval", approval_id=other_id, **args)["isError"]
+    assert db_session.get(models.PublicDemoSubmission, "other").status == "approved"
+    audit = db_session.query(models.ManagementAudit).filter_by(action="approve", targetId=other_id).one()
+    assert audit.role == "approver" and audit.source == "mcp"
+    assert audit.after["agentId"] == proposer["agent"]["id"]
+    assert audit.after["decidedByAgentId"] == approver["agent"]["id"]
+
+
+def test_delegated_approval_stays_with_owner_and_can_be_revoked(client, db_session, monkeypatch):
+    monkeypatch.setenv("ADMIN_USER_IDS", "admin-owner,other-owner")
+    dot = agent(client, "Dot", "approver")
+    muse = agent(client)
+    foreign = client.post("/api/admin/agents", headers={"X-User-ID": "other-owner"},
+                          json={"name": "Foreign", "role": "publish"})
+    assert foreign.status_code == 200
+    db_session.add_all([
+        models.PublicDemoSubmission(id=k, scriptType="external", demoUrl="https://example.com/" + k)
+        for k in ("local", "foreign")
+    ])
+    db_session.commit()
+    approval_ids = []
+    for slug, token in (("local", muse["token"]), ("foreign", foreign.json()["token"])):
+        response = client.patch(f"/api/admin/mcp/demos/submissions/{slug}/status",
+                                headers={"X-MCP-Key": token}, json={"status": "approved"})
+        assert response.status_code == 202, response.text
+        approval_ids.append(response.json()["approvalId"])
+    item, = call(client, dot["token"], "list_delegated_approvals")["structuredContent"]["items"]
+    assert item["id"] == approval_ids[0]
+    args = {"snapshot_id": item["snapshotId"], "decision": "reject", "reason": "Incomplete source"}
+    assert call(client, dot["token"], "decide_delegated_approval", approval_id=approval_ids[1], **args)["isError"]
+    assert call(client, dot["token"], "decide_delegated_approval", approval_id=item["id"],
+                **{**args, "reason": " "})["isError"]
+    assert call(client, dot["token"], "decide_delegated_approval", approval_id=item["id"],
+                **args)["structuredContent"]["status"] == "rejected"
+    audit = db_session.query(models.ManagementAudit).filter_by(action="reject", targetId=item["id"]).one()
+    assert audit.after["decidedByAgentId"] == dot["agent"]["id"]
+    dot_path = "/api/admin/agents/" + dot["agent"]["id"]
+    setting = {"revision": 1, "role": "publish", "enabled": True}
+    assert client.patch(dot_path, headers={"X-MCP-Key": dot["token"]}, json=setting).status_code == 401
+    assert client.patch(dot_path, headers=ADMIN, json=setting).status_code == 200
+    assert call(client, dot["token"], "list_delegated_approvals")["isError"]
+    assert db_session.get(models.PublicDemoSubmission, "local").status == "pending"
+    assert db_session.get(models.PublicDemoSubmission, "foreign").status == "pending"

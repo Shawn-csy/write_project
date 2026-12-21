@@ -9,12 +9,13 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 
-const roles: Role[] = ["read", "review", "publish"];
-const roleLabel = { read: "唯讀", review: "審核", publish: "發布" };
+const roles: Role[] = ["read", "review", "publish", "approver"];
+const roleLabel = { read: "唯讀", review: "審核", publish: "發布", approver: "高級審核" };
 const permissions = {
   read: "查詢投稿、清單和預覽，不可送交操作。",
   review: "可提議退回待審件及變更回報狀態。每筆都需人工核准。",
   publish: "可送審 X 台本與 DLsite 音聲、提議核准投稿、上架台本、管理 Demo 與新增聲演。每筆都需人工核准。",
+  approver: "包含發布權限，另可直接核准或退回同一管理員旗下其他 Agent 的指定內容申請。自己的申請仍需他人審核。",
 };
 const operations: Record<string, string> = {
   discover_x: "收錄 X 台本", discover_audio: "收錄 DLsite 音聲作品",
@@ -221,7 +222,7 @@ export function AgentCenter() {
             <DialogDescription>{selected ? "變更設定或換發金鑰，會使這個 Agent 的待核准申請失效。" : "選擇執行工作所需的最低權限。帳號綁定目前的管理員。"}</DialogDescription></DialogHeader>
           <label className="space-y-1 text-sm">Agent 名稱<Input value={name} disabled={!!selected} maxLength={80} onChange={e => setName(e.target.value)} /></label>
           <fieldset className="space-y-2"><legend className="text-sm font-medium">權限等級</legend>
-            {roles.slice(0, roles.indexOf(selected?.maxRole ?? "publish") + 1).map(value =>
+            {roles.slice(0, roles.indexOf(selected?.maxRole ?? "approver") + 1).map(value =>
               <label key={value} className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm">
                 <input className="mt-1" type="radio" name="role" checked={role === value} onChange={() => setRole(value)} />
                 <span><strong>{roleLabel[value]}</strong><span className="block text-muted-foreground">{permissions[value]}</span></span>

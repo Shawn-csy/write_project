@@ -43,20 +43,16 @@ def approval_gate(db, actor, operation, payload, current=None, *, discovery_id=N
             discovery_id and (row.arguments != arguments or row.current != current)
         ):
             raise HTTPException(409, "申請已過期或內容已變更，請重新送審")
-        # Only the Studio dispatcher can set actor.approval. The business commit
-        # also commits the consumption, the administrator's decision and the change.
+        # Only the authorized decision dispatcher can set actor.approval.
+        # The business commit also commits consumption, the decision and the change.
         row.pendingKey = None
         row.status = "executed"
         row.decidedAt = now
-        record(
-            db,
-            row.decidedBy,
-            "approve",
-            "approval",
-            row.id,
-            {},
-            {"agentId": actor.agent_id, "operation": operation},
-        )
+        details = {"agentId": actor.agent_id, "operation": operation}
+        decider = getattr(actor, "delegated_decider", None)
+        if decider is not None:
+            details["decidedByAgentId"] = decider.agent_id
+        record(db, decider or row.decidedBy, "approve", "approval", row.id, {}, details)
         db.flush()
         return None
 

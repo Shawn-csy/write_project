@@ -4,12 +4,12 @@ import { getManagementAudit, type ManagementEvent } from "../../lib/api/manageme
 const targets: Record<string, string> = {
   external_script: "外部台本", demo: "Demo", voice_actor: "聲演身份", audio_work: "音聲作品",
   external_author: "外部作者", profile: "資料補充", resource: "新增資源", feedback: "回報與申請",
-  agent: "Agent 權限", approval: "人工核准", recording: "錄音身份", author_page: "作者頁面", claim: "身份認領", admin: "管理員權限",
+  agent: "Agent 權限", approval: "核准決定", recording: "錄音身份", author_page: "作者頁面", claim: "身份認領", admin: "管理員權限",
 };
 const actions: Record<string, string> = {
   approve: "核准執行", reject: "拒絕申請", rotate: "換發金鑰", publish: "刊登", create: "新增", update: "編輯", delete: "刪除", review: "審核", submit: "投稿", grant: "授權", revoke: "撤銷",
 };
-const roles = { admin: "管理員", read: "唯讀", review: "審核", publish: "發布" };
+const roles = { admin: "管理員", read: "唯讀", review: "審核", publish: "發布", approver: "高級審核" };
 const statuses: Record<string, string> = {
   pending: "待審", approved: "已核准", rejected: "已退回", new: "新收到",
   reviewed: "已檢視", closed: "已結案", published: "已發布",

@@ -4,7 +4,7 @@ export interface ManagementEvent {
   id: string;
   createdAt: number;
   actorId: string;
-  role: "admin" | "read" | "review" | "publish";
+  role: "admin" | "read" | "review" | "publish" | "approver";
   source: "studio" | "mcp";
   action: string;
   targetType: string;
