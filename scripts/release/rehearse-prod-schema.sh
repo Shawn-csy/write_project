@@ -213,8 +213,12 @@ with TestClient(app) as client:
     bundle = client.get('/api/public-bundle?sections=scripts,externalPublicScripts,personas,organizations,activityPages,demoSubmissions,banner,audioWorks')
     if ready.status_code != 200 or bundle.status_code != 200:
         raise SystemExit(f'{version}: readiness={ready.status_code}, bundle={bundle.status_code}')
-    if version == 'new' and len(ready.json().get('publicApiCapabilities', [])) != 4:
-        raise SystemExit('new API did not declare all public capabilities')
+    if version == 'new':
+        required = {'public-bundle-sections', 'external-cover-lookup', 'public-activity-status',
+                    'audio-works', 'resource-directory'}
+        missing = required.difference(ready.json().get('publicApiCapabilities', []))
+        if missing:
+            raise SystemExit(f'new API missing required public capabilities: {sorted(missing)}')
     data = bundle.json()
     print(f"{version}: ready=200 bundle=200 scripts={len(data.get('scripts', []))} external={len(data.get('externalPublicScripts', []))}")
 PY

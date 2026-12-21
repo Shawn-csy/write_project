@@ -1,3 +1,6 @@
+import { AgentCenter } from "../components/admin/AgentCenter";
+import { listProposals } from "../lib/api/agents";
+import { ManagementAudit } from "../components/admin/ManagementAudit";
 import { PublicationStatus } from "../components/admin/PublicationStatus";
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -86,7 +89,8 @@ export default function SuperAdminPage(): React.JSX.Element {
   const requestedSection = searchParams.get("section") || "";
   const reviewTabs = ["applications", "signatures", "submissions", "audio-work-submissions", "claims", "voice-actor-profiles", "resource-submissions", "external-author-profiles"];
   const activityReviewTabs = ["activity-submissions", "campaigns"];
-  const activeArea = requestedSection === "directory" || requestedSection === "catalog" || requestedSection === "settings"
+  const [approvalCount, setApprovalCount] = useState(0);
+  const activeArea = requestedSection === "agents" ? "agents" : requestedSection === "directory" || requestedSection === "catalog" || requestedSection === "settings"
     ? "settings"
     : requestedSection === "voice-actors"
       ? "voice-actors"
@@ -118,7 +122,7 @@ export default function SuperAdminPage(): React.JSX.Element {
   const resourceTab = resourceTabs.includes(requestedResourceTab) ? requestedResourceTab : "scripts";
 
   const refreshQueueCounts = useCallback(async () => {
-    const [feedbackResult, demoResult, audioWorkResult, voiceActorResult, resourceSubmissionResult, externalAuthorResult, voiceActorClaimResult] = await Promise.allSettled([
+    const [feedbackResult, demoResult, audioWorkResult, voiceActorResult, resourceSubmissionResult, externalAuthorResult, voiceActorClaimResult, approvalResult] = await Promise.allSettled([
       getPublicFeedbackAdmin({ excludeKind: "demo_submission", status: "new", limit: 1, offset: 0 }),
       getPublicDemoSubmissionsAdmin({ status: "pending", limit: 1, offset: 0 }),
       getPublicAudioWorkSubmissionsAdmin({ status: "pending", limit: 1, offset: 0 }),
@@ -126,7 +130,9 @@ export default function SuperAdminPage(): React.JSX.Element {
       getProductionResourceSubmissionsAdmin({ status: "pending", limit: 1, offset: 0 }),
       getExternalAuthorProfileSubmissionsAdmin({ status: "pending", limit: 1, offset: 0 }),
       getVoiceActorClaimsAdmin({ status: "pending", limit: 1, offset: 0 }),
+      listProposals(false, 0, 1),
     ]);
+    if (approvalResult.status === "fulfilled") setApprovalCount(approvalResult.value.total);
     if (feedbackResult.status === "fulfilled") setNewFeedbackCount(feedbackResult.value.total || 0);
     if (demoResult.status === "fulfilled") setPendingDemoCount(demoResult.value.total || 0);
     if (audioWorkResult.status === "fulfilled") setPendingAudioWorkCount(audioWorkResult.value.total || 0);
@@ -247,6 +253,7 @@ export default function SuperAdminPage(): React.JSX.Element {
     {
       name: "平台",
       items: [
+        { key: "agents", label: "Agent 管理中心", active: activeArea === "agents", go: () => goToSection("agents") },
         { key: "admins", label: "超管帳號", active: activeArea === "settings" && settingsTab === "settings", go: () => goToSettingsTab("settings") },
         { key: "signatures", label: "授權簽署紀錄", active: activeArea === "review" && reviewTab === "signatures", go: () => goToSection("signatures") },
       ],
@@ -270,7 +277,7 @@ export default function SuperAdminPage(): React.JSX.Element {
               <div className="hidden px-2.5 pb-1 pt-3 text-xs font-semibold text-muted-foreground lg:block">{group.name}</div>
               {group.items.map((item) => (
                 (() => {
-                  const noticeCount = item.key === "applications" ? newFeedbackCount : item.key === "submissions" ? pendingDemoCount : item.key === "audio-work-submissions" ? pendingAudioWorkCount : item.key === "claims" ? pendingVoiceActorClaimCount : item.key === "voice-actor-profiles" ? pendingVoiceActorProfileCount : item.key === "resource-submissions" ? pendingResourceSubmissionCount : item.key === "external-author-profiles" ? pendingExternalAuthorProfileCount : 0;
+                  const noticeCount = item.key === "agents" ? approvalCount : item.key === "applications" ? newFeedbackCount : item.key === "submissions" ? pendingDemoCount : item.key === "audio-work-submissions" ? pendingAudioWorkCount : item.key === "claims" ? pendingVoiceActorClaimCount : item.key === "voice-actor-profiles" ? pendingVoiceActorProfileCount : item.key === "resource-submissions" ? pendingResourceSubmissionCount : item.key === "external-author-profiles" ? pendingExternalAuthorProfileCount : 0;
                   return (
                 <button
                   key={item.key}
@@ -299,6 +306,7 @@ export default function SuperAdminPage(): React.JSX.Element {
         <span className="text-xs text-muted-foreground">管理員 · {s.currentUser?.displayName || "Admin"}</span>
       </div>
       <Tabs value={activeArea} onValueChange={goToSection} className="space-y-4">
+        <TabsContent value="agents" className="mt-0"><AgentCenter /></TabsContent>
         <TabsContent value="settings" className="mt-0 space-y-4">
           <Tabs value={settingsTab} onValueChange={goToSettingsTab} className="space-y-3">
             <TabsList className="hidden">
@@ -313,6 +321,11 @@ export default function SuperAdminPage(): React.JSX.Element {
               <CollapsibleSection title="超管帳號管理">
                 <AdminUserManagementCard />
               </CollapsibleSection>
+              <div className="mt-3">
+                <CollapsibleSection title="管理操作紀錄">
+                  <ManagementAudit />
+                </CollapsibleSection>
+              </div>
             </TabsContent>
             <TabsContent value="directory" className="mt-0 space-y-3">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">

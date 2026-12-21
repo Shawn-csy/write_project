@@ -19,7 +19,9 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
-from dependencies import get_db, get_external_public_scripts_user_id, is_admin_user
+from services.agent_approvals import approval_gate, fingerprint
+from services.management_audit import record, script_snapshot
+from dependencies import get_mcp_publisher, get_current_user_id, get_db, get_external_public_scripts_user_id, is_admin_user
 from services.external_public_script_metadata import (
     ExternalMetadataError,
     fetch_external_public_script_metadata,
@@ -539,9 +541,10 @@ def _enrich_profile_bios(metadata: dict[str, Any], payload: Any) -> dict[str, An
 
 def _converge_identities(db: Session) -> None:
     """A newly published external writer gets (or joins) an identity page right away."""
-    from services.identity_convergence import converge_and_commit
+    from services.identity_convergence import run_identity_convergence
 
-    converge_and_commit(db)
+    db.flush()
+    run_identity_convergence(db)
 
 
 def _invalidate_public_bundle_cache() -> None:
@@ -628,7 +631,7 @@ def create_external_public_script(
     payload: schemas.ExternalPublicScriptPayload,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user_id: str = Depends(get_external_public_scripts_user_id),
+    user_id: str = Depends(get_mcp_publisher),
 ):
     _require_admin(db, user_id)
     try:
@@ -650,6 +653,10 @@ def create_external_public_script(
     ).first()
     if duplicate_canonical:
         raise HTTPException(status_code=409, detail="這個公開台本已經加入過了。")
+    current = {k:v for k,v in metadata.items() if k != "coverPreviewDataUrl"}
+    current["coverDigest"] = fingerprint(metadata.get("coverPreviewDataUrl") or "")
+    if pending := approval_gate(db, user_id, "create_script", payload, current):
+        return pending
     now_ms = int(time.time() * 1000)
     source_created_at = _metadata_timestamp(metadata.get("sourceCreatedAt"))
     source_modified_at = _metadata_timestamp(metadata.get("sourceModifiedAt"))
@@ -749,8 +756,9 @@ def create_external_public_script(
         else:
             profile.linkedPersonaId = persona.id
             profile.updatedAt = now_ms
-    db.commit()
+    record(db, user_id, "create", "external_script", item.id, {}, script_snapshot(item))
     _converge_identities(db)
+    db.commit()
     db.refresh(item)
     _invalidate_public_bundle_cache()
     _queue_external_revalidation(background_tasks, item)
@@ -763,13 +771,14 @@ def update_external_public_script(
     payload: schemas.ExternalPublicScriptUpdate,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user_id: str = Depends(get_external_public_scripts_user_id),
+    user_id: str = Depends(get_current_user_id),
 ):
     _require_admin(db, user_id)
-    item = db.query(models.ExternalPublicScript).filter(models.ExternalPublicScript.id == item_id).first()
+    item = db.query(models.ExternalPublicScript).filter(models.ExternalPublicScript.id == item_id).with_for_update().first()
     if not item:
         raise HTTPException(status_code=404, detail="External public script not found")
 
+    before = script_snapshot(item)
     previous_public_item = models.ExternalPublicScript(
         id=item.id,
         authorName=item.authorName,
@@ -922,8 +931,9 @@ def update_external_public_script(
     item.externalAuthorId = external_author.id
     item.authorKey = external_author.canonicalKey
     item.updatedAt = int(time.time() * 1000)
-    db.commit()
+    record(db, user_id, "update", "external_script", item.id, before, script_snapshot(item))
     _converge_identities(db)
+    db.commit()
     db.refresh(item)
     _invalidate_public_bundle_cache()
     _queue_external_revalidation(background_tasks, previous_public_item, item)
@@ -935,12 +945,13 @@ def delete_external_public_script(
     item_id: str,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user_id: str = Depends(get_external_public_scripts_user_id),
+    user_id: str = Depends(get_current_user_id),
 ):
     _require_admin(db, user_id)
-    item = db.query(models.ExternalPublicScript).filter(models.ExternalPublicScript.id == item_id).first()
+    item = db.query(models.ExternalPublicScript).filter(models.ExternalPublicScript.id == item_id).with_for_update().first()
     if not item:
         raise HTTPException(status_code=404, detail="External public script not found")
+    before = script_snapshot(item)
     previous_public_item = models.ExternalPublicScript(
         id=item.id,
         authorName=item.authorName,
@@ -948,6 +959,7 @@ def delete_external_public_script(
     )
     _remove_materialized_cover(item.id, item.remoteCoverUrl)
     db.delete(item)
+    record(db, user_id, "delete", "external_script", item.id, before, {})
     db.commit()
     _invalidate_public_bundle_cache()
     _queue_external_revalidation(background_tasks, previous_public_item)

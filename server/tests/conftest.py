@@ -72,3 +72,15 @@ def client(db_session, request):
     with TestClient(app, client=(peer, 50000)) as c:
         yield c
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def approve_in_studio(client):
+    """Complete the separate human step in the existing end-to-end moderation tests."""
+    def approve(response):
+        assert response.status_code == 202, response.text
+        receipt = response.json()
+        assert receipt["status"] == "pending_approval"
+        return client.post(f"/api/admin/agent-approvals/{receipt['approvalId']}/decision",
+                           headers={"X-User-ID": "admin-owner"}, json={"decision": "approve"})
+    return approve

@@ -1,7 +1,7 @@
 from services.work_participations import profile_review_works
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Any, List, Optional
 from sqlalchemy import orm
 from sqlalchemy.orm import Session
 import json
@@ -321,6 +321,18 @@ def create_public_demo_submission(
     db: Session = Depends(get_db),
 ):
     """Accept public demo suggestions; submissions stay private until approved."""
+    actor = None
+    if "x-mcp-key" in request.headers:
+        from dependencies import authenticate_mcp_admin
+        from services.management_access import require_role
+        actor = authenticate_mcp_admin(db, request.headers["x-mcp-key"])
+        require_role(actor, "publish")
+    return submit_public_demo(payload, background_tasks, db, actor)
+
+
+def submit_public_demo(payload, background_tasks, db, actor):
+    from services.agent_approvals import approval_gate
+    from services.management_audit import record, review_snapshot
     now_ms = int(time.time() * 1000)
     if payload.website:
         return schemas.PublicDemoSubmissionResponse(success=True, submissionId="", createdAt=now_ms)
@@ -392,6 +404,10 @@ def create_public_demo_submission(
         if activity and external_script.id not in (activity.externalScriptIds if isinstance(activity.externalScriptIds, list) else []):
             raise HTTPException(status_code=400, detail="請選擇此活動內的台本")
 
+    if pending := approval_gate(db, actor, "submit_demo", payload,
+                                 {"scriptTitle":script_title, "scriptUrl":script_url,
+                                  "status":"approved" if activity else "pending"}):
+        return pending
     row = models.PublicDemoSubmission(
         id=str(uuid.uuid4()),
         scriptType=payload.scriptType,
@@ -420,8 +436,10 @@ def create_public_demo_submission(
     if activity and payload.manualVoiceActors:
         # Activity submissions are published immediately, so attach newly
         # declared voice actors now instead of waiting for admin approval.
-        from routers.admin import _ensure_manual_voice_actor_personas
+        from services.demo_management import _ensure_manual_voice_actor_personas
         _ensure_manual_voice_actor_personas(db, row)
+    if actor is not None:
+        record(db, actor, "submit", "demo", row.id, {}, review_snapshot(row))
     db.commit()
     if activity:
         from routers import public_bundle

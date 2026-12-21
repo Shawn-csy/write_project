@@ -1,4 +1,4 @@
-import hmac
+from services.management_access import authenticate_key, require_role
 
 from fastapi import Depends, Header, HTTPException
 from typing import Optional
@@ -213,6 +213,13 @@ def is_admin_user(db, user_id: str) -> bool:
     return False
 
 
+def authenticate_mcp_admin(db, key: str):
+    actor = authenticate_key(db, key)
+    if not is_admin_user(db, actor):
+        raise HTTPException(403, "Local MCP owner is not an administrator")
+    return actor
+
+
 async def get_local_mcp_admin_user_id(
     authorization: Optional[str] = Header(None),
     x_user_id: Optional[str] = Header(None),
@@ -226,16 +233,15 @@ async def get_local_mcp_admin_user_id(
     The MCP server itself uses stdio, so it does not open a network listener.
     """
     if x_mcp_key is not None:
-        expected_key = str(os.getenv("MCP_LOCAL_API_KEY") or "")
-        owner_id = str(os.getenv("MCP_OWNER_ID") or "").strip()
-        if not expected_key or not owner_id or not hmac.compare_digest(x_mcp_key, expected_key):
-            raise HTTPException(status_code=401, detail="Invalid local MCP key")
-        if not is_admin_user(db, owner_id):
-            raise HTTPException(status_code=403, detail="Local MCP owner is not an administrator")
-        return owner_id
+        return authenticate_mcp_admin(db, x_mcp_key)
 
     return await get_current_user_id(authorization=authorization, x_user_id=x_user_id)
 
 
 # Keep existing external-script routes compatible with the original dependency name.
 get_external_public_scripts_user_id = get_local_mcp_admin_user_id
+
+
+def get_mcp_publisher(owner: str = Depends(get_local_mcp_admin_user_id)) -> str:
+    require_role(owner, "publish")
+    return owner

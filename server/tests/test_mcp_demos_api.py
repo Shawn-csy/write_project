@@ -1,7 +1,7 @@
 import models
 
 
-def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_session, monkeypatch, tmp_path):
+def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_session, monkeypatch, tmp_path, approve_in_studio):
     monkeypatch.setenv("WP_DEMO_APPROVAL_QUEUE_DIR", str(tmp_path))
     monkeypatch.setenv("MCP_LOCAL_API_KEY", "test-local-demo-key-1234567890123456")
     monkeypatch.setenv("MCP_OWNER_ID", "admin-owner")
@@ -34,7 +34,8 @@ def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_se
     assert client.post("/api/admin/mcp/demos/voice-actors", json={"displayName": "測試聲演"}).status_code == 401
 
     actor = client.post("/api/admin/mcp/demos/voice-actors", headers=headers, json={"displayName": "測試聲演"})
-    assert actor.status_code == 200
+    actor = approve_in_studio(actor)
+    assert actor.status_code == 200, actor.text
     assert client.post("/api/admin/mcp/demos/voice-actors", headers=headers, json={"displayName": "測試聲演"}).json()["id"] == actor.json()["id"]
     assert any(item["id"] == actor.json()["id"] for item in client.get("/api/admin/mcp/demos/voice-actors", headers=headers).json())
 
@@ -49,7 +50,8 @@ def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_se
         "demoUrl": "https://example.com/audio",
         "voiceActorIds": [actor.json()["id"]],
     })
-    assert created.status_code == 200
+    created = approve_in_studio(created)
+    assert created.status_code == 200, created.text
     assert created.json()["voiceActorIds"] == [actor.json()["id"]]
     demo_id = created.json()["id"]
 
@@ -65,7 +67,8 @@ def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_se
             "demoName": "修改後 Demo", "demoUrl": "https://example.com/audio",
         },
     )
-    assert updated.status_code == 200
+    updated = approve_in_studio(updated)
+    assert updated.status_code == 200, updated.text
     assert updated.json()["demoName"] == "修改後 Demo"
 
     submissions = client.get("/api/admin/mcp/demos/submissions", headers=headers)
@@ -74,23 +77,25 @@ def test_local_mcp_demo_routes_are_scoped_and_reuse_admin_workflow(client, db_se
 
     review_url = "/api/admin/mcp/demos/submissions/pending-demo/status"
     rejected = client.patch(review_url, headers=headers, json={"status": "rejected"})
-    assert rejected.status_code == 200
+    rejected = approve_in_studio(rejected)
+    assert rejected.status_code == 200, rejected.text
     assert not list(tmp_path.iterdir())
 
     reviewed = client.patch(review_url, headers=headers, json={"status": "approved"})
-    assert reviewed.status_code == 200
+    reviewed = approve_in_studio(reviewed)
+    assert reviewed.status_code == 200, reviewed.text
     assert reviewed.json()["status"] == "approved"
     assert reviewed.json()["voiceActorIds"] == ["existing-performer"]
     markers = list(tmp_path.glob("*.refresh"))
     assert len(markers) == 1
-    assert client.patch(review_url, headers=headers, json={"status": "approved"}).status_code == 200
+    assert approve_in_studio(client.patch(review_url, headers=headers, json={"status": "approved"})).status_code == 200
     assert list(tmp_path.glob("*.refresh")) == markers
 
     edit_url = "/api/admin/mcp/demos/submission/pending-demo/pending-demo"
     edit = {"sourceKind": "submission", "demoUrl": "https://example.com/pending-audio"}
-    assert client.put(edit_url, headers=headers, json={**edit, "status": "pending"}).status_code == 200
+    assert approve_in_studio(client.put(edit_url, headers=headers, json={**edit, "status": "pending"})).status_code == 200
     assert list(tmp_path.glob("*.refresh")) == markers
-    assert client.put(edit_url, headers=headers, json={**edit, "status": "approved"}).status_code == 200
+    assert approve_in_studio(client.put(edit_url, headers=headers, json={**edit, "status": "approved"})).status_code == 200
     assert len(list(tmp_path.glob("*.refresh"))) == 2
 
 

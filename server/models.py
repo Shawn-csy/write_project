@@ -779,3 +779,52 @@ class ExternalAuthorProfileSubmission(Base):
     reviewedAt = Column(BigInteger, nullable=True)
     reviewedBy = Column(String, nullable=True)
     createdAt = Column(BigInteger, nullable=False, default=lambda: int(time.time() * 1000), index=True)
+
+
+class ManagementAudit(Base):
+    """Append-only via the application. Keep records independent of deleted actors/targets."""
+    __tablename__ = "management_audit"
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    createdAt = Column(BigInteger, nullable=False, default=lambda: int(time.time() * 1000), index=True)
+    actorId = Column(String, nullable=False, index=True)
+    source = Column(String, nullable=False)
+    role = Column(String, nullable=False)
+    action = Column(String, nullable=False)
+    targetType = Column(String, nullable=False)
+    targetId = Column(String, nullable=False)
+    before = Column(JSON, nullable=False)
+    after = Column(JSON, nullable=False)
+    __table_args__ = (Index("ix_management_audit_target", "targetType", "targetId", "createdAt"),)
+
+
+class ManagedAgent(Base):
+    __tablename__ = "managed_agents"
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    ownerId = Column(String, nullable=False)
+    role = Column(String, nullable=False)
+    enabled = Column(Boolean, nullable=False)
+    revision = Column(Integer, nullable=False)
+    keyDigest = Column(String, unique=True, nullable=True)
+    createdAt = Column(BigInteger, nullable=False)
+
+
+class AgentApproval(Base):
+    __tablename__ = "agent_approvals"
+    id = Column(String, primary_key=True)
+    agentId = Column(String, nullable=False, index=True)
+    agentName = Column(String, nullable=False)
+    ownerId = Column(String, nullable=False)
+    role = Column(String, nullable=False)
+    revision = Column(Integer, nullable=False)
+    credential = Column(String, nullable=False)
+    operation = Column(String, nullable=False)
+    arguments = Column(JSON, nullable=False)
+    current = Column(JSON, nullable=False)
+    pendingKey = Column(String, nullable=True, unique=True)
+    status = Column(String, nullable=False, index=True)
+    createdAt = Column(BigInteger, nullable=False, index=True)
+    expiresAt = Column(BigInteger, nullable=False)
+    decidedAt = Column(BigInteger, nullable=True)
+    decidedBy = Column(String, nullable=True)
+    reason = Column(String, nullable=False, default="")

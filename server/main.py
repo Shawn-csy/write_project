@@ -16,7 +16,7 @@ from rate_limit import limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from routers import publication, analysis, scripts, users, orgs, personas, tags, themes, admin, public, seo, media, series, studio, health
-from routers import public_media, public_bundle, export, external_public_scripts, mcp_demos, resource_profiles
+from routers import public_media, public_bundle, export, external_public_scripts, mcp_demos, mcp_reviews, agent_center, management_audit, resource_profiles
 from services.route_contract import (
     is_legacy_public_html_path,
     is_workspace_spa_path,
@@ -214,6 +214,9 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(external_public_scripts.router)
     app.include_router(mcp_demos.router)
+    app.include_router(mcp_reviews.router)
+    app.include_router(management_audit.router)
+    app.include_router(agent_center.router)
     app.include_router(public.router)
     app.include_router(public_bundle.router)
     app.include_router(resource_profiles.router)
