@@ -94,6 +94,7 @@ it("lets Studio grant advanced review only to a managed agent", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   fireEvent.click(managedButton);
   fireEvent.click(screen.getByRole("radio", { name: /高級審核/ }));
+  expect(screen.getByText(/包含 X 台本與 DLsite 音聲作品/)).toBeTruthy();
   expect(updateAgent).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("儲存設定"));
   await waitFor(() => expect(updateAgent).toHaveBeenCalledWith(managed, "approver", true, false));

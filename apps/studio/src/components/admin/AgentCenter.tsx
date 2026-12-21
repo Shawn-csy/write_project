@@ -13,9 +13,9 @@ const roles: Role[] = ["read", "review", "publish", "approver"];
 const roleLabel = { read: "唯讀", review: "審核", publish: "發布", approver: "高級審核" };
 const permissions = {
   read: "查詢投稿、清單和預覽，不可送交操作。",
-  review: "可提議退回待審件及變更回報狀態。每筆都需人工核准。",
-  publish: "可送審 X 台本與 DLsite 音聲、提議核准投稿、上架台本、管理 Demo 與新增聲演。每筆都需人工核准。",
-  approver: "包含發布權限，另可直接核准或退回同一管理員旗下其他 Agent 的指定內容申請。自己的申請仍需他人審核。",
+  review: "可提議退回待審件及變更回報狀態。每筆都需他人審核。",
+  publish: "可送審 X 台本與 DLsite 音聲、提議核准投稿、上架台本、管理 Demo 與新增聲演。每筆都需他人審核。",
+  approver: "包含發布權限，另可直接核准或退回同一管理員旗下其他 Agent 的指定內容申請，包含 X 台本與 DLsite 音聲作品。核准後立即上架，不能自審。",
 };
 const operations: Record<string, string> = {
   discover_x: "收錄 X 台本", discover_audio: "收錄 DLsite 音聲作品",
@@ -164,7 +164,7 @@ export function AgentCenter() {
   return <div className="space-y-4 text-sm">
     <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-4">
       <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" />
-      <div><p className="font-medium">所有 Agent 寫入都需要管理員核准</p>
+      <div><p className="font-medium">Agent 送審後須由管理員或具代審權限的其他 Agent 核准</p>
         <p className="mt-1 text-muted-foreground">申請保留 24 小時。核准後立即執行一次，拒絕或逾期不會變更內容。</p></div>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">

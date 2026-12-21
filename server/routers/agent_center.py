@@ -189,7 +189,10 @@ def agent_status(
 
 # Fail closed for future operation/queue types and keep private feedback,
 # identity claims, and administration out of the delegated inbox.
-DELEGATED_OPERATIONS = ("create_script", "submit_demo", "review_demo", "create_demo", "update_demo")
+DELEGATED_OPERATIONS = (
+    "create_script", "discover_x", "discover_audio",
+    "submit_demo", "review_demo", "create_demo", "update_demo",
+)
 DELEGATED_QUEUES = ("audio_work", "resource", "demo")
 
 
@@ -214,6 +217,15 @@ def review_snapshot_id(row):
     return fingerprint([row.id, row.operation, row.arguments, row.current, row.createdAt, row.expiresAt])
 
 
+def delegated_view(row):
+    # Snapshot checks still cover the complete stored proposal. Only the review
+    # snapshotId is needed by the reviewer, not internal discovery fingerprints.
+    view = proposal_view(row)
+    view["arguments"] = {k: v for k, v in row.arguments.items() if k not in ("snapshotDigest", "discoveryId")}
+    view["snapshotId"] = review_snapshot_id(row)
+    return view
+
+
 @router.get("/mcp/delegated-approvals")
 def delegated_proposals(
     response: Response,
@@ -226,9 +238,7 @@ def delegated_proposals(
     response.headers["Cache-Control"] = "private, no-store"
     query = db.query(Approval).filter(eligible(actor), Approval.status == "pending", Approval.expiresAt > now_ms())
     rows = query.order_by(Approval.createdAt.desc(), Approval.id.desc()).offset(offset).limit(limit).all()
-    return {"total": query.count(), "items": [
-        {**proposal_view(row), "snapshotId": review_snapshot_id(row)} for row in rows
-    ]}
+    return {"total": query.count(), "items": [delegated_view(row) for row in rows]}
 
 
 class DelegatedDecision(Decision):

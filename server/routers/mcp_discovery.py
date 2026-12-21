@@ -1,4 +1,4 @@
-"""Read-only discovery and two-step proposals. Only Studio can execute a proposal."""
+"""Read-only discovery and two-step proposals. Execution requires Studio or an eligible delegated reviewer."""
 import json
 import re
 import uuid

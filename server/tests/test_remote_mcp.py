@@ -1,3 +1,5 @@
+import pytest
+
 import models
 
 URL = "/api/mcp"
@@ -117,7 +119,8 @@ def test_sdk_clients(client, db_session):
     client.portal.call(run)
 
 
-def test_discovery_remote_tools_and_x_approval(client, db_session, monkeypatch):
+@pytest.mark.parametrize("reviewer", ["studio", "dot"])
+def test_discovery_remote_tools_and_x_approval(client, db_session, monkeypatch, reviewer):
     from routers import external_public_scripts as scripts
 
     key = agent(client)["token"]
@@ -145,13 +148,22 @@ def test_discovery_remote_tools_and_x_approval(client, db_session, monkeypatch):
     assert db_session.query(models.ExternalPublicScript).count() == 0
     advanced = agent(client, "Advanced", "approver")["token"]
     assert call(client, advanced, "get_discovery_sources")["structuredContent"]["canPropose"]
-    assert call(client, advanced, "list_delegated_approvals")["structuredContent"]["total"] == 0
+    proposal, = call(client, advanced, "list_delegated_approvals")["structuredContent"]["items"]
+    assert proposal["id"] == receipt["approvalId"] and proposal["operation"] == "discover_x"
+    assert proposal["arguments"]["payload"]["usageTerms"] == "非商用，署名"
+    assert "snapshotDigest" not in proposal["arguments"]
     result = call(client, reader, "scan_x_script_posts", posts=[post, post])["structuredContent"]
     assert result["duplicates"] == 1 and result["posts"][0]["matches"][0]["status"] == "pending"
     assert receipt["approvalId"] not in str(result)
     path = "/api/admin/agent-approvals/" + receipt["approvalId"] + "/decision"
-    response = client.post(path, headers=ADMIN, json={"decision": "approve"})
-    assert response.status_code == 200, response.text
+    if reviewer == "studio":
+        response = client.post(path, headers=ADMIN, json={"decision": "approve"})
+        assert response.status_code == 200, response.text
+    else:
+        result = call(client, advanced, "decide_delegated_approval", approval_id=proposal["id"],
+                      snapshot_id=proposal["snapshotId"], decision="approve", reason="已核對原帖及授權")
+        assert not result["isError"]
+        assert call(client, key, "get_my_approval_detail", approval_id=proposal["id"])["structuredContent"]["status"] == "executed"
     row = db_session.query(models.ExternalPublicScript).one()
     assert row.status == "published" and row.titleOverride == "台本" and row.authorUrl == "https://x.com/writer"
     assert call(client, key, "propose_x_script", **args)["isError"]
@@ -440,3 +452,45 @@ def test_my_history_time_windows_and_cursor(client, db_session):
     assert call(client, key, "list_my_approval_updates", cursor="not-a-cursor")["isError"]
     assert call(client, key, "list_my_approvals", start_date="2025-10-02", end_date="2025-10-01")["isError"]
     assert call(client, key, "list_my_approvals", limit=101)["isError"]
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject", "changed"])
+def test_delegated_existing_dlsite_proposal(client, db_session, monkeypatch, decision):
+    # An execution rollback must not roll back the fixture's earlier committed proposal.
+    db_session.join_transaction_mode = "create_savepoint"
+    item = setup_audio(db_session, monkeypatch)
+    muse = agent(client, "Muse")
+    key = muse["token"]
+    args = dict(source="dlsite_RG77777", page=1, product_id="RJ12345678")
+    preview = call(client, key, "propose_dlsite_audio", **args)["structuredContent"]
+    ident = call(client, key, "propose_dlsite_audio", **args, confirm=True,
+                 preview_id=preview["previewId"])["structuredContent"]["approvalId"]
+    # A pending proposal predates the grant. It must be reviewable without re-submission.
+    dot = agent(client, "Dot", "approver")
+    token = dot["token"]
+    proposal, = call(client, token, "list_delegated_approvals")["structuredContent"]["items"]
+    assert proposal["id"] == ident and proposal["operation"] == "discover_audio"
+    assert proposal["current"]["productId"] == args["product_id"]
+    assert proposal["current"]["sourcePrice"] == "1,200"
+    assert "snapshotDigest" not in proposal["arguments"]
+    assert call(client, token, "get_my_approval_detail", approval_id=ident)["isError"]
+    action = "reject" if decision == "reject" else "approve"
+    request = dict(approval_id=ident, snapshot_id=proposal["snapshotId"], decision=action, reason="核對來源及社團")
+    assert call(client, key, "decide_delegated_approval", **request)["isError"]
+    assert call(client, token, "decide_delegated_approval", **{**request, "snapshot_id": "0" * 64})["isError"]
+    if decision == "changed":
+        item["sourcePrice"] = "990"
+    result = call(client, token, "decide_delegated_approval", **request)
+    if decision == "changed":
+        assert result["isError"] and db_session.get(models.AgentApproval, ident).status == "pending"
+        assert db_session.query(models.PublicAudioWorkSubmission).count() == 0
+        return
+    assert not result["isError"]
+    assert db_session.query(models.PublicAudioWorkSubmission).count() == int(action == "approve")
+    assert call(client, token, "decide_delegated_approval", **request)["isError"]
+    receipt = call(client, key, "get_my_approval_detail", approval_id=ident)["structuredContent"]
+    assert receipt["reason"] == request["reason"]
+    assert receipt["status"] == ("executed" if action == "approve" else "rejected")
+    audit = db_session.query(models.ManagementAudit).filter_by(action=action, targetId=ident).one()
+    assert audit.after["agentId"] == muse["agent"]["id"]
+    assert audit.after["decidedByAgentId"] == dot["agent"]["id"]

@@ -11,16 +11,16 @@
 1. 到 [Agent 管理中心](https://studio-open-scripts.shawnup.com/superadmin?section=agents) 的「Agent 與權限」，為 Muse 和 Dot 各建一個 Agent。先選 read 巡檢，需送審退回或處理回報可選 review，收錄台本需 publish。
 2. 在各用戶端新增 Streamable HTTP 伺服器，網址填 `https://api-open-scripts.shawnup.com/api/mcp`。使用一次顯示的專屬金鑰，勿放入網址、聊天、程式庫或截圖。
 3. Bearer Token 欄只填 `wpa_…`。若用自訂標頭，選 `Authorization: Bearer wpa_…` 或 `X-MCP-Key: wpa_…`，只用一種。遠端不接受環境金鑰或 Studio 登入。
-4. 連線後執行 `get_management_permissions()`，核對兩者 agentId 不同、角色符合預期且 requiresApproval 為 true，再讀取 `get_review_summary()`。寫入均走下方人工核准流程。
+4. 連線後執行 `get_management_permissions()`，核對兩者 agentId 不同、角色符合預期且 requiresApproval 為 true，再讀取 `get_review_summary()`。送審後由管理員或有權限的其他 Agent 處理。
 5. 收到 401 請檢查有無重複標頭、換發或遺漏金鑰。403 請確認啟用狀態、管理員資格和 Origin。入口使用無狀態 POST，每次驗證，不提供長連線 GET、OAuth 登入或舊 SSE 入口。用戶端需支援直接設定憑證。遺失金鑰請在 Studio 換發，並同步更新該用戶端。
 
 ### 掃描與送審
 
-見 [Muse 與 Dot 排程指令](../workflows/agent-discovery.md)。本機與遠端共用 `get_discovery_sources`、`scan_x_script_posts`、`scan_dlsite_audio`、`propose_x_script` 及 `propose_dlsite_audio`。X 登入留在用戶端。兩個 propose 工具只接受發布角色，需先預覽再送交 Studio。
+見 [Muse 與 Dot 排程指令](../workflows/agent-discovery.md)。本機與遠端共用 `get_discovery_sources`、`scan_x_script_posts`、`scan_dlsite_audio`、`propose_x_script` 及 `propose_dlsite_audio`。X 登入留在用戶端。兩個 propose 工具接受發布和高級審核角色，需先預覽再提交。
 
 ### 本機建立與連線
 
-1. 在「Agent 與權限」按「新增 Agent」。建議每個客戶端建立獨立身份。預設為唯讀，送交退回或處理回報需審核權限，送交公開內容需發布權限。實際操作仍需管理員核准。
+1. 在「Agent 與權限」按「新增 Agent」。建議每個客戶端建立獨立身份。預設為唯讀，送交退回或處理回報需審核權限，送交公開內容需發布權限。實際操作仍需管理員或符合條件的其他 Agent 核准。
 2. 複製只顯示一次的金鑰，由 MCP 主機的秘密管理功能注入子程序環境變數 `MCP_AGENT_TOKEN`。後端只存金鑰摘要。不要把金鑰貼進聊天、提交到版本庫或當成命令列參數。
 3. 指定下列本機命令。這個啟動器不讀專案 .env，預設連正式 API。Dev 請同時注入 `WRITE_PROJECT_API_BASE_URL=https://api-dev-open-scripts.shawnup.com/api`，並使用 Dev 建立的金鑰。
 
@@ -172,4 +172,4 @@ Demo 管理：
 
 只有已登入 Studio 的管理員可在 Agent 管理中心為專屬 Agent 金鑰選擇「高級審核」。預設不開通；舊角色和共用環境金鑰不會自動取得。自己的變更仍須先送審。
 高級審核可用 `list_delegated_approvals` 查詢同一管理員底下其他 Agent 的指定內容申請，核對資料與來源後，可用 `decide_delegated_approval` 提交該筆快照識別碼和理由；該操作直接執行核准或退回，不再等待第二次人工按鈕。
-僅限台本匯入、Demo、音聲作品及製作資源中已支援的申請；不含身份認領／建立、個人資料、私人回報、權限或金鑰管理。X／DLsite 新發現收錄另循既有 Studio 人工核准流程。不得自行核准、跨管理員查閱或執行過期／已失效申請。決定記入管理操作紀錄，分別保留提案 Agent 與審核 Agent。
+僅限台本匯入、Demo、音聲作品及製作資源中已支援的申請；不含身份認領／建立、個人資料、私人回報、權限或金鑰管理。X 台本（`discover_x`）與 DLsite 音聲作品（`discover_audio`）也可代審，包含開通權限前已送出、仍有效的申請。不得自行核准、跨管理員查閱或執行過期／已失效申請。決定記入管理操作紀錄，分別保留提案 Agent 與審核 Agent。

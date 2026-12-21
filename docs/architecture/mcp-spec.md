@@ -12,7 +12,7 @@
 | 傳輸 | 本機 `stdio` 或遠端 Streamable HTTP `/api/mcp` |
 | 用途 | 預覽與加入外部公開台本；Demo 管理、投稿審核、回報狀態、認領、角色及申請狀態查詢 |
 | 後端認證 | 遠端使用獨立 Agent 的 Bearer Token 或 `X-MCP-Key`，沿用唯讀、審核和發布角色 |
-| 寫入保護 | 預覽、`confirm=true` 送審、Studio 管理員核准後執行一次 |
+| 寫入保護 | 預覽、`confirm=true` 送審、由 Studio 管理員或符合條件的高級審核 Agent 核准後執行一次 |
 | 不開放 | 劇本本文、刪除資料、一般劇本 metadata 編輯、公開 SSE |
 
 完整設定與工具說明見 [`內容管理 MCP`](./local-external-script-mcp.md)。
