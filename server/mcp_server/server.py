@@ -471,13 +471,21 @@ def list_delegated_approvals(limit: int = 20, offset: int = 0) -> dict[str, Any]
 @mcp.tool()
 def decide_delegated_approval(
     approval_id: str, snapshot_id: str, decision: Literal["approve", "reject"], reason: str,
+    audio_credits: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Approve and execute or reject one proposal immediately. Check the source, usage terms
     for X scripts and product ID, circle and price for DLsite audio. Give a concrete reason.
     Use the exact snapshot from list_delegated_approvals; never approve your own request.
+    To approve discover_audio, send audio_credits with each verified role (scriptwriter,
+    voice_actor, post_production, cover_art, recording_studio), creditedAs, and optionally
+    sourceRole and independently confirmed personaId. The snapshot's product link is
+    recorded as the source. Omit personaId when unsure; never guess a name or identity.
     """
     path = "/admin/mcp/delegated-approvals/" + urllib.parse.quote(approval_id, safe="") + "/decision"
-    return _request("POST", path, {"snapshotId": snapshot_id, "decision": decision, "reason": reason})
+    payload = {"snapshotId": snapshot_id, "decision": decision, "reason": reason}
+    if audio_credits is not None:
+        payload["audioCredits"] = audio_credits
+    return _request("POST", path, payload)
 
 
 @mcp.tool()
