@@ -231,6 +231,10 @@ def scan_dlsite(source: str, page: int = Query(1, ge=1, le=20), db: Session = De
 
 @router.post("/dlsite/propose")
 def propose_audio(payload: AudioWork, background_tasks: BackgroundTasks, db: Session = Depends(get_db), actor=Depends(agent)):
+    return apply_audio_proposal(payload, background_tasks, db, actor)
+
+
+def apply_audio_proposal(payload, background_tasks, db, actor, *, reviewed_credits=None):
     require_role(actor, "publish")
     items, _ = dlsite_page(db, payload.source, payload.page)
     item = next((i for i in items if i["productId"] == payload.productId), None)
@@ -248,7 +252,12 @@ def propose_audio(payload: AudioWork, background_tasks: BackgroundTasks, db: Ses
     )
     db.add(row)
     db.flush()
+    fields = {}
+    if reviewed_credits is not None:
+        fields["participants"] = [
+            credit.model_copy(update={"sourceUrl": item["sourceUrl"]}) for credit in reviewed_credits
+        ]
     return content_moderation.update_public_audio_work_submission_status(
-        row.id, schemas.PublicAudioWorkSubmissionStatusUpdate(status="approved"), background_tasks,
+        row.id, schemas.PublicAudioWorkSubmissionStatusUpdate(status="approved", **fields), background_tasks,
         db=db, ownerId=actor, revalidate=_queue_demo_revalidation,
     )

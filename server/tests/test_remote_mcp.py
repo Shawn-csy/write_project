@@ -476,6 +476,8 @@ def test_delegated_existing_dlsite_proposal(client, db_session, monkeypatch, dec
     assert call(client, token, "get_my_approval_detail", approval_id=ident)["isError"]
     action = "reject" if decision == "reject" else "approve"
     request = dict(approval_id=ident, snapshot_id=proposal["snapshotId"], decision=action, reason="核對來源及社團")
+    if action == "approve":
+        request["audio_credits"] = [{"role": "voice_actor", "creditedAs": item["creditLine"]}]
     assert call(client, key, "decide_delegated_approval", **request)["isError"]
     assert call(client, token, "decide_delegated_approval", **{**request, "snapshot_id": "0" * 64})["isError"]
     if decision == "changed":
@@ -494,3 +496,50 @@ def test_delegated_existing_dlsite_proposal(client, db_session, monkeypatch, dec
     audit = db_session.query(models.ManagementAudit).filter_by(action=action, targetId=ident).one()
     assert audit.after["agentId"] == muse["agent"]["id"]
     assert audit.after["decidedByAgentId"] == dot["agent"]["id"]
+
+
+def test_delegated_audio_approval_writes_source_credits_or_keeps_pending(client, db_session, monkeypatch):
+    db_session.join_transaction_mode = "create_savepoint"
+    item = setup_audio(db_session, monkeypatch)
+    db_session.add(models.Persona(id="performer", displayName="配音員"))
+    db_session.commit()
+    muse = agent(client)["token"]
+    dot = agent(client, "Dot", "approver")["token"]
+    args = dict(source="dlsite_RG77777", page=1, product_id="RJ12345678")
+    preview = call(client, muse, "propose_dlsite_audio", **args)["structuredContent"]
+    receipt = call(client, muse, "propose_dlsite_audio", **args, confirm=True,
+                   preview_id=preview["previewId"])["structuredContent"]
+    proposal, = call(client, dot, "list_delegated_approvals")["structuredContent"]["items"]
+    assert proposal["id"] == receipt["approvalId"]
+    decide = dict(approval_id=proposal["id"], snapshot_id=proposal["snapshotId"],
+                  decision="approve", reason="核對過商品原頁與署名")
+    credits = [
+        {"role": "voice_actor", "creditedAs": "配音員", "personaId": "performer", "sourceRole": "声優"},
+        {"role": "scriptwriter", "creditedAs": "台本作者", "sourceRole": "シナリオ"},
+        {"role": "post_production", "creditedAs": "後製人員"},
+    ]
+    for kwargs in (
+        {},
+        {"audio_credits": [{**credits[0], "sourceUrl": "https://example.com/unrelated"}]},
+        {"audio_credits": [{**credits[0], "personaId": "invalid"}]},
+    ):
+        assert call(client, dot, "decide_delegated_approval", **decide, **kwargs)["isError"]
+        assert db_session.get(models.AgentApproval, proposal["id"]).status == "pending"
+        assert db_session.query(models.PublicAudioWorkSubmission).count() == 0
+        assert db_session.query(models.AudioWorkCredit).count() == 0
+    approved = call(client, dot, "decide_delegated_approval", **decide, audio_credits=credits)
+    assert not approved.get("isError"), approved
+    work = db_session.query(models.PublicAudioWorkSubmission).one()
+    assert (work.status, work.url, work.voiceActorIds) == ("approved", item["url"], ["performer"])
+    assert db_session.get(models.AgentApproval, proposal["id"]).status == "executed"
+    recorded = db_session.query(models.AudioWorkCredit).filter_by(audioWorkId=work.id).all()
+    assert {c.creditedAs for c in recorded} == {"配音員", "台本作者", "後製人員"}
+    assert all(c.sourceUrl == item["url"] for c in recorded)
+    public = client.get("/api/public-bundle?sections=audioWorks")
+    assert public.status_code == 200
+    published, = public.json()["audioWorks"]
+    assert published["url"] == item["url"]
+    assert {c["creditedAs"] for c in published["credits"]} == {"配音員", "台本作者", "後製人員"}
+    audit = db_session.query(models.ManagementAudit).filter_by(action="review", targetId=work.id).one()
+    assert {p["creditedAs"] for p in audit.after["participants"]} == {"配音員", "台本作者", "後製人員"}
+    assert call(client, dot, "decide_delegated_approval", **decide, audio_credits=credits)["isError"]
