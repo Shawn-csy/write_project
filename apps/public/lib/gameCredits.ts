@@ -161,9 +161,10 @@ export const gameCredits: GameCreditsEntry[] = [
   },
   { appId: "1732180", title: "怠惰的怪獸公主不想工作",
     screenshotUrl: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1732180/ss_0729b8eda8885051ae35e3ff6439f61f79a90d4d.600x338.jpg?t=1784027483",
-    performers: ["伊橙"],
+    performers: ["伊橙", "霏筱雨"],
     credits: [
-      { category: "配音", role: "配音", attribution: "伊橙（卡歐）", creditedAs: "伊橙", personaId: "f878d56b-5077-418b-a15c-6755e65f7018", sourceUrl: "https://vndb.org/s39327" },
+      { category: "配音", role: "配音", attribution: "伊橙（卡歐）", creditedAs: "伊橙", personaId: "f878d56b-5077-418b-a15c-6755e65f7018", sourceLabel: "既有角色資料", sourceUrl: "https://vndb.org/s39327" },
+      { category: "配音", role: "配音", attribution: "霏筱雨（卡歐，全語音更新版）", creditedAs: "霏筱雨", personaId: "331591c8-f769-42c7-ba2d-50c23ccb7c5c", sourceLabel: "本人作品公告", sourceUrl: "https://x.com/FeixiaoyuRain/status/2083086898004926494" },
     ],
   },
   { appId: "3044740", title: "請成為最能幹的VTuber吧！",
@@ -285,6 +286,25 @@ export const gameCredits: GameCreditsEntry[] = [
     performers: ["兔姬"],
     credits: [
       { category: "配音", role: "配音", attribution: "兔姬（兔子小姐）", creditedAs: "兔姬", personaId: "9a734f44-6e89-55ef-97cf-9197d1564cf6", sourceUrl: "https://store.steampowered.com/app/4263880/" },
+    ],
+  },
+  { appId: "4234750", title: "怪獸公主：集結！超超超生存大戰略",
+    screenshotUrl: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4234750/033f035d190925a5e9b8c9c02bf846bfb5f92a29/header_tchinese.jpg?t=1797474517",
+    performers: ["霏筱雨"],
+    credits: [
+      { category: "配音", role: "配音", attribution: "霏筱雨（卡歐）", creditedAs: "霏筱雨", personaId: "331591c8-f769-42c7-ba2d-50c23ccb7c5c", sourceLabel: "本人上市公告", sourceUrl: "https://x.com/FeixiaoyuRain/status/2133855968576655788" },
+      { category: "後製", role: "聲音導演", attribution: "霏筱雨", creditedAs: "霏筱雨", personaId: "331591c8-f769-42c7-ba2d-50c23ccb7c5c", sourceLabel: "本人上市公告", sourceUrl: "https://x.com/FeixiaoyuRain/status/2133855968576655788" },
+      { category: "音樂", role: "音樂", attribution: "感聲錄音室 / SenSonus Records（音樂製作）", creditedAs: "感聲錄音室 SenSonus Records", personaId: "46ff7730-c69a-4a9f-8afb-5079145efe68", sourceLabel: "官方原聲帶", sourceUrl: "https://store.steampowered.com/app/5590140/" },
+      { category: "音樂", role: "作曲／編曲", attribution: "XinG、tkw", sourceLabel: "官方原聲帶", sourceUrl: "https://store.steampowered.com/app/5590140/" },
+      { category: "後製", role: "音樂總監／母帶監督", attribution: "Tim", sourceLabel: "官方原聲帶", sourceUrl: "https://store.steampowered.com/app/5590140/" },
+    ],
+  },
+  { appId: "2859100", title: "希爾絲大冒險",
+    screenshotUrl: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/461969497ec1aaef857d0910f87bd023f7a078bd/header_tchinese.jpg?t=1784139117",
+    performers: ["霏筱雨"],
+    credits: [
+      { category: "配音", role: "配音", attribution: "霏筱雨（夏蓓爾、柯薇）", creditedAs: "霏筱雨", personaId: "331591c8-f769-42c7-ba2d-50c23ccb7c5c", sourceLabel: "本人作品公告", sourceUrl: "https://x.com/FeixiaoyuRain/status/2082753799459103177" },
+      { category: "後製", role: "聲音導演", attribution: "霏筱雨", creditedAs: "霏筱雨", personaId: "331591c8-f769-42c7-ba2d-50c23ccb7c5c", sourceLabel: "本人宣傳貼文存檔", sourceUrl: "https://ww.twstalker.com/FeixiaoyuRain" },
     ],
   },
 ];

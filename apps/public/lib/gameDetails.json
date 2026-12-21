@@ -1253,5 +1253,65 @@
       "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4263880/785cdeeb7a22f0d23a77cb14974e127345356dfc/ss_785cdeeb7a22f0d23a77cb14974e127345356dfc.600x338.jpg?t=1793752647",
       "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4263880/97d2feea02795ef6de1088c810f62625b0aff03a/ss_97d2feea02795ef6de1088c810f62625b0aff03a.600x338.jpg?t=1793752647"
     ]
+  },
+  "4234750": {
+    "developers": [
+      "硬猿団 O.U.E.N. Apes",
+      "PantyParrot"
+    ],
+    "publishers": [
+      "Mango Party",
+      "PantyParrot"
+    ],
+    "releaseDate": "2026 年 12 月 16 日",
+    "shortDescription": "怪獸公主系列番外作，由多名角色在幻境中合作面對一波波敵人，主打快節奏的生存動作與武器構築。",
+    "audioLanguages": [
+      "繁體中文",
+      "日文",
+      "簡體中文"
+    ],
+    "genres": [
+      "動作",
+      "休閒",
+      "獨立製作"
+    ],
+    "screenshots": [
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4234750/3d8f6975ab4f9d9918bea7f2f213eb748eff2f83/ss_3d8f6975ab4f9d9918bea7f2f213eb748eff2f83.600x338.jpg?t=1797474517",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4234750/f125d5edec5782837f320cd3a1a64ddccf6145e5/ss_f125d5edec5782837f320cd3a1a64ddccf6145e5.600x338.jpg?t=1797474517",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4234750/7f2ca236efcf97b33f607eb4e2799f9adc38b9d4/ss_7f2ca236efcf97b33f607eb4e2799f9adc38b9d4.600x338.jpg?t=1797474517",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4234750/ef0077b180750152acd3dbc83a5d9b3f88de1818/ss_ef0077b180750152acd3dbc83a5d9b3f88de1818.600x338.jpg?t=1797474517",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4234750/fd084bab908722c05274b8c687171e312a001e51/ss_fd084bab908722c05274b8c687171e312a001e51.600x338.jpg?t=1797474517",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4234750/6a467f032f961dcd257e5df2906d2ab7661f4b93/ss_6a467f032f961dcd257e5df2906d2ab7661f4b93.600x338.jpg?t=1797474517"
+    ]
+  },
+  "2859100": {
+    "developers": [
+      "PantyParrot"
+    ],
+    "publishers": [
+      "Mango Party",
+      "PantyParrot",
+      "Mango Party News"
+    ],
+    "releaseDate": "2026 年 6 月 18 日",
+    "shortDescription": "米可可大冒險同世界觀的時間管理角色扮演遊戲；玩家在城市探索，和同伴追查真相並在期限內解決危機。",
+    "audioLanguages": [
+      "繁體中文",
+      "日文",
+      "簡體中文"
+    ],
+    "genres": [
+      "冒險",
+      "休閒",
+      "角色扮演"
+    ],
+    "screenshots": [
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/5982467d113c368f8b11d0518d317d3706a0215f/ss_5982467d113c368f8b11d0518d317d3706a0215f.600x338.jpg?t=1784139117",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/6932c91f0e2590ffc675c203a5a579be59bfb79b/ss_6932c91f0e2590ffc675c203a5a579be59bfb79b.600x338.jpg?t=1784139117",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/9796f464ff260866e6b7431295e4277ede41bae6/ss_9796f464ff260866e6b7431295e4277ede41bae6.600x338.jpg?t=1784139117",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/9a4cd999a6a42d702d3ae00f64376f9919b507be/ss_9a4cd999a6a42d702d3ae00f64376f9919b507be.600x338.jpg?t=1784139117",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/89872386888fc5f3cbadf64bd81e3208e2d87043/ss_89872386888fc5f3cbadf64bd81e3208e2d87043.600x338.jpg?t=1784139117",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2859100/deff675d563dd587bd33bf915afc62ccd85dd8aa/ss_deff675d563dd587bd33bf915afc62ccd85dd8aa.600x338.jpg?t=1784139117"
+    ]
   }
 }

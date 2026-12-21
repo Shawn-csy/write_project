@@ -75,3 +75,15 @@
 | 《撿到千年貓》 | 製作名單資料列伊橙為配音導演。 | 霓聲工作室宣布承作遊戲配音。配音導演署名取自 MobyGames 的 Windows 製作名單。[工作室貼文存檔](https://buhitter.com/search?offset=200&order=2&q=%E8%B2%93%E5%A8%98) · [製作名單資料](https://www.mobygames.com/game/194251/i-got-a-millenary-cat/) · [Steam 本篇](https://store.steampowered.com/app/1894080/?l=tchinese) |
 
 《與魅同行～色色救世物語～》的 Steam 繁中介紹明載伊橙配星野櫻的中文台詞。開發者 S3xyGames 的所在地未核實。[Steam 本篇](https://store.steampowered.com/app/4596050/?l=tchinese) · [Steam 繁中商店資料](https://store.steampowered.com/api/appdetails?appids=4596050&l=tchinese&cc=tw)
+
+## 2026-12-21 新作與漏收錄作品重查
+
+本輪以近期台灣發行商上架消息、Steam 正式商品／語音欄位及配音員本人作品公告交叉核對。商品日期沿用 Steam 繁中商店資料，台灣發行商的當地上市公告可能晚一天。
+
+| 作品 | 本輪新增資料 | 來源 |
+| --- | --- | --- |
+| 《怪獸公主：集結！超超超生存大戰略》 | 霏筱雨配音卡歐並擔任聲音導演。感聲錄音室負責音樂製作，XinG、tkw 作曲與編曲，Tim 擔任音樂總監及母帶監督。Steam 本篇於 2026-12-16 發售，特殊成人內容為同日發售的免費 DLC。 | [Steam 本篇](https://store.steampowered.com/app/4234750/) · [本人公告](https://x.com/FeixiaoyuRain/status/2133855968576655788) · [官方原聲帶](https://store.steampowered.com/app/5590140/) |
+| 《希爾絲大冒險》 | 2026-06-18 發售，既有目錄漏收。霏筱雨配音夏蓓爾、柯薇，並擔任聲音導演。 | [Steam 本篇](https://store.steampowered.com/app/2859100/) · [本人作品列表](https://x.com/FeixiaoyuRain/status/2082753799459103177) · [本人宣傳貼文存檔](https://ww.twstalker.com/FeixiaoyuRain) |
+| 《怠惰的怪獸公主不想工作》 | 補錄 2026-07-31 本人作品公告所列的全語音更新版卡歐配音霏筱雨。保留既有伊橙署名及其角色資料來源。 | [本人作品列表](https://x.com/FeixiaoyuRain/status/2083086898004926494) |
+
+另外，《辦公室的窺視》已上架並確有中文語音，目前未取得具名配音員來源。這部列入下一輪署名核對，加上具名來源後即可收錄。[Steam 本篇](https://store.steampowered.com/app/3651540/)。《紅衣少女－山中鬼魅的傳說》、《曹操的人妻野望》、《不小心被妖狐辣妹包養的那件事》以及《～調教女鬼～ 淨化巨乳地縛靈》的 Steam 完整語音欄位均只標日語。《異世界：後宮霸主》有台灣聲音導演與配音工作室的公開公告，但 Steam 未列華語／台語完整語音且台灣開發團隊未核實。
