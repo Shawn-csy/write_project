@@ -115,3 +115,141 @@ def test_sdk_clients(client, db_session):
                 group.start_soon(connect, dot, {"X-MCP-Key": dot["token"]})
 
     client.portal.call(run)
+
+
+def test_discovery_remote_tools_and_x_approval(client, db_session, monkeypatch):
+    from routers import external_public_scripts as scripts
+
+    key = agent(client)["token"]
+    reader = agent(client, "Dot", "read")["token"]
+    tools = rpc(client, reader, "tools/list", {}).json()["result"]["tools"]
+    assert {"get_discovery_sources", "scan_x_script_posts", "propose_x_script",
+            "scan_dlsite_audio", "propose_dlsite_audio"} <= {t["name"] for t in tools}
+    plan = call(client, reader, "get_discovery_sources")["structuredContent"]
+    assert len(plan["xQueries"]) == 4 and not plan["canPropose"]
+    url = "https://example.org/scripts/1"
+    post = {"url": "https://x.com/writer/status/123", "text": "公開台本", "links": [url]}
+    args = dict(post_url=post["url"], source_url=url, title="台本", author_name="作者", usage_terms="非商用，署名")
+    assert call(client, reader, "propose_x_script", **args)["isError"]
+    monkeypatch.setattr(scripts, "_metadata_from_payload", lambda *_: {
+        "canonicalUrl": url, "remoteTitle": "第一篇", "remoteSummary": "", "remoteCoverUrl": "", "sourceDomain": "example.org", "sourceName": "測試"
+    })
+    monkeypatch.setattr(scripts, "_resolved_avatar_url", lambda *_: "")
+    preview = call(client, key, "propose_x_script", **args)["structuredContent"]
+    assert preview["status"] == "confirmation_required"
+    assert db_session.query(models.AgentApproval).count() == 0
+    args.update(confirm=True, preview_id=preview["previewId"])
+    assert call(client, key, "propose_x_script", **{**args, "title": "變更"})["isError"]
+    receipt = call(client, key, "propose_x_script", **args)["structuredContent"]
+    assert receipt["status"] == "pending_approval"
+    assert db_session.query(models.ExternalPublicScript).count() == 0
+    result = call(client, reader, "scan_x_script_posts", posts=[post, post])["structuredContent"]
+    assert result["duplicates"] == 1 and result["posts"][0]["matches"][0]["status"] == "pending"
+    assert receipt["approvalId"] not in str(result)
+    path = "/api/admin/agent-approvals/" + receipt["approvalId"] + "/decision"
+    response = client.post(path, headers=ADMIN, json={"decision": "approve"})
+    assert response.status_code == 200, response.text
+    row = db_session.query(models.ExternalPublicScript).one()
+    assert row.status == "published" and row.titleOverride == "台本" and row.authorUrl == "https://x.com/writer"
+    assert call(client, key, "propose_x_script", **args)["isError"]
+
+
+def setup_audio(db, monkeypatch):
+    from scripts import check_audio_work_releases as audio
+
+    db.add(models.Organization(id="circle", name="測試社團", website="https://www.dlsite.com/bl/circle/profile/=/maker_id/RG77777.html"))
+    db.commit()
+    item = {"title": "全新音聲", "sourcePrice": "1,200", "creditLine": "配音員", "url": "https://www.dlsite.com/bl/work/=/product_id/RJ12345678.html"}
+
+    def pages(category, maker, page):
+        assert (category, maker, page) == ("bl", "RG77777", 1)
+        yield [item], 2
+
+    monkeypatch.setattr(audio, "dlsite_pages", pages)
+    return item
+
+
+def test_dlsite_shared_inbox_and_revalidation(client, db_session, monkeypatch):
+    item = setup_audio(db_session, monkeypatch)
+    muse, dot = [agent(client, name)["token"] for name in ("Muse", "Dot")]
+    source = "dlsite_RG77777"
+    assert call(client, muse, "scan_dlsite_audio", source="https://example.org")["isError"]
+    scan = call(client, muse, "scan_dlsite_audio", source=source)["structuredContent"]
+    assert scan["nextPage"] == 2 and scan["candidates"][0]["title"] == item["title"]
+    args = dict(source=source, page=1, product_id="RJ12345678")
+
+    def submit(key):
+        preview = call(client, key, "propose_dlsite_audio", **args)["structuredContent"]
+        return call(client, key, "propose_dlsite_audio", **args, confirm=True,
+                    preview_id=preview["previewId"])["structuredContent"]
+
+    receipt = submit(muse)
+    assert submit(dot) == {"status": "already_pending"}
+    assert submit(muse)["approvalId"] == receipt["approvalId"]
+    assert not call(client, dot, "scan_dlsite_audio", source=source)["structuredContent"]["candidates"]
+    assert db_session.query(models.PublicAudioWorkSubmission).count() == 0
+    path = "/api/admin/agent-approvals/" + receipt["approvalId"] + "/decision"
+    assert client.post(path, headers=ADMIN, json={"decision": "approve"}).status_code == 200
+    assert client.post(path, headers=ADMIN, json={"decision": "approve"}).status_code == 409
+    work = db_session.query(models.PublicAudioWorkSubmission).one()
+    assert work.status == "approved" and work.organizationId == "circle" and work.url == item["url"]
+    assert db_session.query(models.ManagementAudit).filter_by(source="mcp", targetId=work.id).count() == 1
+
+
+def test_expired_discovery_can_retry_but_rejection_is_final(client, db_session, monkeypatch):
+    setup_audio(db_session, monkeypatch)
+    key = agent(client)["token"]
+    args = dict(source="dlsite_RG77777", page=1, product_id="RJ12345678")
+    preview = call(client, key, "propose_dlsite_audio", **args)["structuredContent"]
+    args.update(confirm=True, preview_id=preview["previewId"])
+    first = call(client, key, "propose_dlsite_audio", **args)["structuredContent"]
+    db_session.get(models.AgentApproval, first["approvalId"]).expiresAt = 0
+    db_session.commit()
+    second = call(client, key, "propose_dlsite_audio", **args)["structuredContent"]
+    assert second["approvalId"] != first["approvalId"]
+    path = "/api/admin/agent-approvals/" + second["approvalId"] + "/decision"
+    assert client.post(path, headers=ADMIN, json={"decision": "reject"}).status_code == 200
+    assert call(client, key, "propose_dlsite_audio", **args)["structuredContent"]["status"] == "already_rejected"
+    assert db_session.query(models.PublicAudioWorkSubmission).count() == 0
+
+
+def test_changed_discovery_cannot_publish(client, db_session, monkeypatch):
+    item = setup_audio(db_session, monkeypatch)
+    key = agent(client)["token"]
+    args = dict(source="dlsite_RG77777", page=1, product_id="RJ12345678")
+    preview = call(client, key, "propose_dlsite_audio", **args)["structuredContent"]
+    receipt = call(client, key, "propose_dlsite_audio", **args, confirm=True,
+                   preview_id=preview["previewId"])["structuredContent"]
+    item["title"] = "已變更"
+    path = "/api/admin/agent-approvals/" + receipt["approvalId"] + "/decision"
+    assert client.post(path, headers=ADMIN, json={"decision": "approve"}).status_code == 409
+    assert db_session.query(models.PublicAudioWorkSubmission).count() == 0
+
+
+def test_scan_does_not_guess_prices_or_send_rejected_work(client, db_session, monkeypatch):
+    item = setup_audio(db_session, monkeypatch)
+    item["sourcePrice"] = ""
+    key = agent(client)["token"]
+    source = "dlsite_RG77777"
+    first = call(client, key, "scan_dlsite_audio", source=source)["structuredContent"]
+    assert first["candidates"][0]["accessType"] is None
+    assert call(client, key, "propose_dlsite_audio", source=source, page=1, product_id="RJ12345678")["isError"]
+    db_session.add(models.PublicAudioWorkSubmission(id="old", title="另一標題", url=item["url"], status="rejected"))
+    db_session.commit()
+    assert call(client, key, "scan_dlsite_audio", source=source)["structuredContent"]["candidates"] == []
+
+
+def test_x_scan_matches_google_file_variants_and_excludes_private_scripts(client, db_session):
+    reader = agent(client, role="read")["token"]
+    db_session.add_all([
+        models.Script(id="private", title="私人測試內容", isPublic=0),
+        models.Script(id="public", title="公開測試內容", isPublic=1),
+        models.ExternalPublicScript(id="g", sourceUrl="https://drive.google.com/file/d/doc123/view"),
+    ])
+    db_session.commit()
+    post = {"url": "https://x.com/writer/status/123", "text": "私人測試內容 公開測試內容",
+            "links": ["https://drive.google.com/open?id=doc123"]}
+    row = call(client, reader, "scan_x_script_posts", posts=[post])["structuredContent"]["posts"][0]
+    assert row["matches"][0]["status"] == "catalog"
+    assert [i["title"] for i in row["possibleTitles"]] == ["公開測試內容"]
+    assert call(client, reader, "scan_x_script_posts", posts=[post] * 26)["isError"]

@@ -14,12 +14,9 @@ from time import monotonic
 from urllib.parse import parse_qs, urlsplit
 
 
-QUERIES = [
-    "(#免費台本 OR #公開台本) -filter:retweets",
-    "(#音聲台本 OR #配音台本 OR #聲劇台本 OR #台本分享 OR #朗讀台本) -filter:retweets",
-    '(#音聲 OR #配音 OR #配音練習 OR #劇情向音聲) (台本 OR 文本) lang:zh -filter:retweets',
-    '("免費台本" OR "公開台本" OR "台本釋出" OR "台本發布") lang:zh -filter:retweets',
-]
+QUERIES = json.loads(
+    (Path(__file__).resolve().parents[2] / "server/scripts/data/x_script_queries.json").read_text(encoding="utf-8")
+)
 POST_PATH = re.compile(r"/([A-Za-z0-9_]{1,15})/status/([0-9]+)")
 MAX_FORM_BYTES = 2_000_000
 

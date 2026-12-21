@@ -1,6 +1,6 @@
 # 內容管理 MCP
 
-本機和遠端 MCP 都 提供外部公開台本匯入，Demo 管理及後台投稿審核。它不提供劇本本文或刪除操作。
+本機和遠端 MCP 都提供外部公開台本匯入，Demo 管理及後台投稿審核。它不提供劇本本文或刪除操作。
 
 ## Agent 管理中心
 
@@ -13,6 +13,10 @@
 3. Bearer Token 欄只填 `wpa_…`。若用自訂標頭，選 `Authorization: Bearer wpa_…` 或 `X-MCP-Key: wpa_…`，只用一種。遠端不接受環境金鑰或 Studio 登入。
 4. 連線後執行 `get_management_permissions()`，核對兩者 agentId 不同、角色符合預期且 requiresApproval 為 true，再讀取 `get_review_summary()`。寫入均走下方人工核准流程。
 5. 收到 401 請檢查有無重複標頭、換發或遺漏金鑰。403 請確認啟用狀態、管理員資格和 Origin。入口使用無狀態 POST，每次驗證，不提供長連線 GET、OAuth 登入或舊 SSE 入口。用戶端需支援直接設定憑證。遺失金鑰請在 Studio 換發，並同步更新該用戶端。
+
+### 掃描與送審
+
+見 [Muse 與 Dot 排程指令](../workflows/agent-discovery.md)。本機與遠端共用 `get_discovery_sources`、`scan_x_script_posts`、`scan_dlsite_audio`、`propose_x_script` 及 `propose_dlsite_audio`。X 登入留在用戶端。兩個 propose 工具只接受發布角色，需先預覽再送交 Studio。
 
 ### 本機建立與連線
 

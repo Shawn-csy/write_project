@@ -65,3 +65,17 @@ it("can disable an existing agent", async () => {
   fireEvent.click(screen.getByText("儲存設定"));
   await waitFor(()=>expect(updateAgent).toHaveBeenCalledWith(agent,"read",false,false));
 });
+
+it("shows discovery evidence and the publication consequence before approval", async () => {
+  vi.mocked(listProposals).mockResolvedValue({ total: 1, items: [{
+    ...item, operation: "discover_x", current: {}, arguments: {
+      payload: { title: "公開台本", postUrl: "https://x.com/author/status/1", usageTerms: "限非商用" }
+    },
+  }] });
+  render(<AgentCenter />);
+  fireEvent.click(await screen.findByText("收錄 X 台本"));
+  expect(screen.getByText("限非商用")).toBeTruthy();
+  expect(screen.getByText("https://x.com/author/status/1")).toBeTruthy();
+  expect(screen.getByText(/核准後將公開收錄/)).toBeTruthy();
+  expect(decideProposal).not.toHaveBeenCalled();
+});

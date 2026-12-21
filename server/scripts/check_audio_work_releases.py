@@ -185,10 +185,11 @@ def portaly_items(url: str) -> list[dict]:
     return list(result.values())
 
 
-def dlsite_items(category: str, maker_id: str) -> list[dict]:
-    result: dict[str, dict] = {}
+def dlsite_pages(category: str, maker_id: str, start: int = 1):
+    """A single MCP call consumes one page. The local job consumes the whole iterator."""
     seen_products = set()
-    for page in range(1, 21):
+    for page in range(start, 21):
+        result = {}
         url = (f"https://www.dlsite.com/{category}/circle/profile/=/order%5B0%5D/release_d/"
                f"per_page/50/show_type/3/page/{page}/maker_id/{maker_id}.html?locale=zh_TW")
         soup = BeautifulSoup(get_text(url), "html.parser")
@@ -214,20 +215,31 @@ def dlsite_items(category: str, maker_id: str) -> list[dict]:
             if (product_url.hostname != "www.dlsite.com" or not match or
                     match[1] != work.get("data-list_item_product_id") or not title):
                 raise RuntimeError(f"Invalid DLsite audio work for {maker_id}, page {page}")
+            price = work.select_one(".work_price .work_price_base")
+            credits = work.select_one(".author")
             result[match[1]] = {
+                "sourcePrice": price.get_text(strip=True) if price else "",
+                "creditLine": credits.get_text(" ", strip=True)[:500] if credits else "",
                 "key": f"dlsite:{match[1]}",
                 "title": title,
                 "url": f"https://www.dlsite.com{product_url.path}",
                 "signal": "released",
                 "sourcePublishedAt": None,
             }
-        if not any(
+        has_next = any(
             f"/page/{page + 1}/" in urlparse(link["href"]).path
             or str(page + 1) in parse_qs(urlparse(link["href"]).query).get("page", [])
             for link in soup.select(".global_pagination a[href]")
-        ):
-            return list(result.values())
-    raise RuntimeError(f"DLsite pagination exceeded limit for {maker_id}")
+        )
+        if has_next and page == 20:
+            raise RuntimeError(f"DLsite pagination exceeded limit for {maker_id}")
+        yield list(result.values()), page + 1 if has_next else None
+        if not has_next:
+            return
+
+
+def dlsite_items(category: str, maker_id: str) -> list[dict]:
+    return list({item["key"]: item for rows, _ in dlsite_pages(category, maker_id) for item in rows}.values())
 
 
 def neon_youtube_items(channel_id: str) -> list[dict]:

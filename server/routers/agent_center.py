@@ -193,6 +193,12 @@ def execute(row, actor, tasks, db):
 
     args = dict(row.arguments)
     data = args.pop("payload")
+    if row.operation in ("discover_x", "discover_audio"):
+        from routers import mcp_discovery as discovery
+
+        if row.operation == "discover_x":
+            return discovery.propose_x(discovery.XScript.model_validate(data), tasks, db, actor)
+        return discovery.propose_audio(discovery.AudioWork.model_validate(data), tasks, db, actor)
     if row.operation == "review":
         return mcp_reviews.decide(mcp_reviews.Decision.model_validate(data), tasks, db, actor)
     if row.operation == "create_script":

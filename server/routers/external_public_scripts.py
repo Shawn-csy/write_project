@@ -634,6 +634,13 @@ def create_external_public_script(
     user_id: str = Depends(get_mcp_publisher),
 ):
     _require_admin(db, user_id)
+    source_url, metadata, current = prepare_script_import(payload, db)
+    if pending := approval_gate(db, user_id, "create_script", payload, current):
+        return pending
+    return persist_script_import(payload, background_tasks, db, user_id, source_url, metadata)
+
+
+def prepare_script_import(payload, db):
     try:
         source_url = normalize_external_url(payload.sourceUrl)
     except ExternalMetadataError as exc:
@@ -655,8 +662,10 @@ def create_external_public_script(
         raise HTTPException(status_code=409, detail="這個公開台本已經加入過了。")
     current = {k:v for k,v in metadata.items() if k != "coverPreviewDataUrl"}
     current["coverDigest"] = fingerprint(metadata.get("coverPreviewDataUrl") or "")
-    if pending := approval_gate(db, user_id, "create_script", payload, current):
-        return pending
+    return source_url, metadata, current
+
+
+def persist_script_import(payload, background_tasks, db, user_id, source_url, metadata):
     now_ms = int(time.time() * 1000)
     source_created_at = _metadata_timestamp(metadata.get("sourceCreatedAt"))
     source_modified_at = _metadata_timestamp(metadata.get("sourceModifiedAt"))

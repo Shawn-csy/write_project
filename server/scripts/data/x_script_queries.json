@@ -1,0 +1,6 @@
+[
+  "(#免費台本 OR #公開台本) -filter:retweets",
+  "(#音聲台本 OR #配音台本 OR #聲劇台本 OR #台本分享 OR #朗讀台本) -filter:retweets",
+  "(#音聲 OR #配音 OR #配音練習 OR #劇情向音聲) (台本 OR 文本) lang:zh -filter:retweets",
+  "(\"免費台本\" OR \"公開台本\" OR \"台本釋出\" OR \"台本發布\") lang:zh -filter:retweets"
+]

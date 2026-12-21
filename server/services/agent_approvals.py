@@ -23,7 +23,7 @@ def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def approval_gate(db, actor, operation, payload, current=None, **params):
+def approval_gate(db, actor, operation, payload, current=None, *, discovery_id=None, **params):
     if not isinstance(actor, MCPActor):
         return None
     arguments = {"payload": payload.model_dump(mode="json"), **params}
@@ -31,10 +31,17 @@ def approval_gate(db, actor, operation, payload, current=None, **params):
     key = fingerprint(
         [actor.agent_id, str(actor), actor.role, actor.revision, actor.credential, operation, arguments, current]
     )
+    # Discovery shares a database-unique slot across agents. Keep the full
+    # actor/content fingerprint separately for revalidation at execution.
+    if discovery_id:
+        arguments.update(discoveryId=discovery_id, snapshotDigest=key)
+        key = fingerprint([operation, discovery_id])
     now = now_ms()
     if actor.approval is not None:
         row = actor.approval
-        if row.pendingKey != key or row.expiresAt <= now:
+        if row.pendingKey != key or row.expiresAt <= now or (
+            discovery_id and (row.arguments != arguments or row.current != current)
+        ):
             raise HTTPException(409, "申請已過期或內容已變更，請重新送審")
         # Only the Studio dispatcher can set actor.approval. The business commit
         # also commits the consumption, the administrator's decision and the change.
@@ -54,6 +61,8 @@ def approval_gate(db, actor, operation, payload, current=None, **params):
         return None
 
     def receipt(row):
+        if discovery_id and (row.agentId != actor.agent_id or row.arguments != arguments):
+            return JSONResponse({"status": "already_pending"}, headers={"Cache-Control": "no-store"})
         return JSONResponse(
             {
                 "status": "pending_approval",
@@ -66,7 +75,7 @@ def approval_gate(db, actor, operation, payload, current=None, **params):
         )
 
     query = db.query(models.AgentApproval).filter_by(pendingKey=key)
-    existing = query.first()
+    existing = query.with_for_update().first()
     if existing and existing.expiresAt > now:
         return receipt(existing)
     if existing:

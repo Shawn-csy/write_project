@@ -14,9 +14,10 @@ const roleLabel = { read: "唯讀", review: "審核", publish: "發布" };
 const permissions = {
   read: "查詢投稿、清單和預覽，不可送交操作。",
   review: "可提議退回待審件及變更回報狀態。每筆都需人工核准。",
-  publish: "可提議核准投稿、上架台本、管理 Demo 與新增聲演。每筆都需人工核准。",
+  publish: "可送審 X 台本與 DLsite 音聲、提議核准投稿、上架台本、管理 Demo 與新增聲演。每筆都需人工核准。",
 };
 const operations: Record<string, string> = {
+  discover_x: "收錄 X 台本", discover_audio: "收錄 DLsite 音聲作品",
   create_demo: "新增 Demo", update_demo: "修改 Demo", review_demo: "審核 Demo", submit_demo: "送交 Demo 投稿",
   create_actor: "建立聲演身份", create_script: "匯入外部台本", review: "處理投稿",
 };
@@ -44,12 +45,14 @@ function describe(row: Proposal) {
 function subject(row: Proposal) {
   const data = row.arguments.payload;
   const current = row.current;
-  return String(data.titleOverride || data.demoName || data.displayName || current.remoteTitle ||
+  return String(data.title || data.titleOverride || data.demoName || data.displayName || current.remoteTitle ||
     current.title || current.personaName || current.authorName || current.scriptTitle || current.demoName ||
     data.sourceUrl || data.itemId || row.id);
 }
 
 const labels: Record<string, string> = {
+  postUrl: "X 原始貼文", usageTerms: "使用條件（Agent 整理）", creatorName: "社團名稱",
+  sourcePrice: "來源標價", creditLine: "來源署名", productId: "商品編號", source: "掃描來源", page: "目錄頁碼",
   bio: "簡介", avatar: "頭像", displayName: "顯示名稱", website: "網站", links: "連結", works: "作品",
   personaName: "身份名稱", authorName: "作者", status: "狀態", title: "標題", scriptTitle: "台本名稱",
   demoName: "Demo 名稱", demoUrl: "Demo 連結", sourceUrl: "原始連結", remoteTitle: "來源標題",
@@ -60,6 +63,7 @@ const labels: Record<string, string> = {
 };
 
 function formatField(key: string, value: unknown) {
+  if (key === "accessType") return value === "paid" ? "付費" : value === "free" ? "免費" : String(value);
   if (key === "acceptedFields" && Array.isArray(value)) return value.map(k => labels[k] ?? k).join("、");
   if (key === "queue" && queues[String(value)]) return queues[String(value)];
   if (key === "status") return ({ pending: "待審", approved: "已核准", rejected: "已退回", reviewed: "已檢視", closed: "已結案", new: "新收到" } as Record<string,string>)[String(value)] ?? decisions[String(value)] ?? String(value);
@@ -69,7 +73,7 @@ function formatField(key: string, value: unknown) {
 }
 
 function Fields({ title, data, proposed = false }: { title: string; data: Record<string, unknown>; proposed?: boolean }) {
-  const fields = Object.entries(data).filter(([key]) => !["previewId", "confirm", "linksDigest", "coverDigest"].includes(key));
+  const fields = Object.entries(data).filter(([key]) => !["previewId", "confirm", "snapshotDigest", "discoveryId", "linksDigest", "coverDigest"].includes(key));
   if (!fields.length) return null;
   return <section className="space-y-2">
     <h4 className="font-medium">{title}</h4>
@@ -257,6 +261,8 @@ export function AgentCenter() {
               </div>
             </div>)}
           </section>}
+          {["discover_x", "discover_audio"].includes(row.operation) &&
+            <p className="rounded-md border p-3 text-sm">核准後將公開收錄此作品。請先核對原始連結、作者或社團、授權及付費資訊。</p>}
           <Fields title="申請內容" proposed data={row.operation === "review" ? { queue: payload.queue, itemId: payload.itemId, ...changes } : { ...target, ...payload }} />
           <Fields title="送審時的資料" data={row.current} />
           {row.status === "pending" ? <>
