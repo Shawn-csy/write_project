@@ -143,6 +143,9 @@ def test_discovery_remote_tools_and_x_approval(client, db_session, monkeypatch):
     receipt = call(client, key, "propose_x_script", **args)["structuredContent"]
     assert receipt["status"] == "pending_approval"
     assert db_session.query(models.ExternalPublicScript).count() == 0
+    advanced = agent(client, "Advanced", "approver")["token"]
+    assert call(client, advanced, "get_discovery_sources")["structuredContent"]["canPropose"]
+    assert call(client, advanced, "list_delegated_approvals")["structuredContent"]["total"] == 0
     result = call(client, reader, "scan_x_script_posts", posts=[post, post])["structuredContent"]
     assert result["duplicates"] == 1 and result["posts"][0]["matches"][0]["status"] == "pending"
     assert receipt["approvalId"] not in str(result)
