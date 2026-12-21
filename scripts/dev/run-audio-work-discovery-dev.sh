@@ -8,17 +8,14 @@ temporary_report=$(mktemp "$report_dir/report.XXXXXX")
 trap 'rm -f "$temporary_report"' EXIT
 
 # The scan only reads the Dev catalog. --apply saves alert deduplication state.
-database_url=$(docker inspect write-project-dev-api-8891-dev-api-8891-1 \
-  --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DATABASE_URL=//p')
-if [[ "$database_url" != *write_project_dev* ]]; then
-  echo 'Dev database URL is unavailable' >&2
+api=$(docker ps -q --filter label=com.docker.compose.project=write_project_dev \
+  --filter label=com.docker.compose.service=dev-api-8891)
+if [[ -z "$api" || "$api" == *$'\n'* ]]; then
+  echo "Expected exactly one running development API" >&2
   exit 1
 fi
 set +e
-docker run --rm --network write-project-dev-api-8891_default \
-  --volume write-project-dev-api-8891-media:/data \
-  --env DATABASE_URL="$database_url" \
-  write-project-dev-api-8891-dev-api-8891:latest \
+docker exec "$api" \
   python -m scripts.check_audio_work_releases --state /data/audio-discovery/state.json --apply \
   > "$temporary_report"
 scan_status=$?

@@ -11,7 +11,7 @@
 Dev 資料庫啟動後，可從專案根目錄用工作區程式跑一次，只把報告印到終端：
 
 ```sh
-docker compose -p write-project-dev-api-8891 -f docker-compose.dev-api-8891.yml \
+./scripts/dev/compose.sh \
   run --no-deps --rm -T --volume "$PWD/server:/app:ro" dev-api-8891 \
   python -B -m scripts.check_audio_work_releases
 ```
@@ -19,7 +19,7 @@ docker compose -p write-project-dev-api-8891 -f docker-compose.dev-api-8891.yml 
 恢復本機 Dev 掃描時，使用這台 Mac 保存的 Compose 設定重建映像：
 
 ```sh
-docker compose -p write-project-dev-api-8891 -f docker-compose.dev-api-8891.yml build dev-api-8891
+./scripts/dev/compose.sh build dev-api-8891
 ```
 
 變更執行腳本後，複製到 `~/Library/Application Support/OpenScripts/run-audio-work-discovery-dev.sh`。排程放在使用者 Library，避免 macOS 背景服務對 Desktop 資料夾的存取限制。可用下列命令手動執行及檢查：
@@ -30,3 +30,7 @@ launchctl print gui/$(id -u)/com.shawnup.write-project-audio-discovery
 ```
 
 候選作品需要人工核對標題、權利及連結後，再走現有投稿審核流程。首次掃描可能列出過去漏收錄的作品，不代表它們於掃描當天發布。
+
+## 開發環境管理
+
+使用 `./scripts/dev/compose.sh ps` 查看單一專案 `write_project_dev`。本機的 `docker-compose.dev-api-8891.yml` 提供私有設定與外部資料卷，`scripts/dev/stack.yml` 加入 Studio。請勿同時啟動舊版獨立 Studio。開發環境沿用 8890 和 8891，不連線至正式資料庫。
