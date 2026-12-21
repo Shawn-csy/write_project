@@ -12,10 +12,23 @@ export function audioWorkSource(url: string): string {
   }
 }
 
-export function audioWorkPurchaseLabel(url: string): string {
+export function listingLabel(url: string, urls: string[] = []): string {
+  const platform = audioWorkSource(url);
+  if (platform === "CxC" && urls.filter(u => audioWorkSource(u) === "CxC").length > 1) {
+    const path = new URL(url).pathname;
+    if (path.includes("/album/")) return "CxC 線上收聽";
+    if (path.includes("/item/")) return "CxC 下載";
+  }
+  return platform === "dlaf.jp" ? "DLsite" : platform;
+}
+
+export function audioWorkPurchaseLabel(url: string, urls?: string[]): string {
   const platform = audioWorkSource(url);
   if (platform === "DLsite") return "DLsite 購買頁";
-  if (platform === "CxC") return "CxC 作品頁";
+  if (platform === "CxC") {
+    const label = listingLabel(url, urls);
+    return label === "CxC" ? "CxC 作品頁" : label;
+  }
   return "前往作品頁";
 }
 

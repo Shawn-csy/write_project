@@ -23,6 +23,17 @@ describe("public work cards", () => {
     expect(catalog.get("audio-main")?.links).toEqual([{ href: url, label: "CxC" }, { href: other, label: "DLsite" }]);
   });
 
+  it("keeps the archived card address and distinguishes CxC formats", () => {
+    const url = "https://cxc.today/zh/@circle/album/22";
+    const download = "https://cxc.today/zh/@circle/item/21";
+    const catalog = buildWorkCatalog({ audioWorks: [{
+      ...work("kept"), url, purchaseUrls: [url, download], mergedFromIds: ["old", "../invalid"],
+    }] });
+    expect(catalog.get("audio-kept")?.legacyAudioIds).toEqual(["audio-old"]);
+    expect(catalog.has("audio-old")).toBe(false);
+    expect(catalog.get("audio-kept")?.links.map(l => l.label)).toEqual(["CxC 線上收聽", "CxC 下載"]);
+  });
+
   it("groups only confirmed editions, keeping each platform and the free excerpt", () => {
     const paid = work("ab1beed0-1359-4b1c-94aa-a61f44795023");
     const free = work("84de9b5e-4827-4b76-8476-f3705349a5cb");

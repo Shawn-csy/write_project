@@ -15,11 +15,13 @@ Work = models.PublicAudioWorkSubmission
 Link = models.AudioPurchaseLink
 
 
-def purchase_urls(db, works):
+def purchase_urls(db, works, *, merged_ids=None):
     result = {w.id: [w.url] for w in works}
     if result:
         for link in db.query(Link).filter(Link.audioWorkId.in_(result)).order_by(Link.productKey):
             result[link.audioWorkId].append(link.url)
+            if merged_ids is not None and link.mergedFromId:
+                merged_ids.setdefault(link.audioWorkId, []).append(link.mergedFromId)
     return result
 
 

@@ -619,6 +619,7 @@ def test_archived_listing_retains_unique_credit_and_replays_safely(db_session):
     assert merge(db, pairs) == 1
     assert merge(db, pairs) == 0
     card, = _get_approved_audio_work_submissions(db)
+    assert card["mergedFromIds"] == ["second"]
     assert card["id"] == "first" and card["purchaseUrls"] == [primary, url]
     assert card["credits"][0]["creditedAs"] == "錄音室"
     assert db.get(models.PublicAudioWorkSubmission, "second").status == "merged"

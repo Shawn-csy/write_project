@@ -147,7 +147,8 @@ def _get_approved_audio_work_submissions(db: Session) -> list[dict]:
     actors = {actor.id: actor for actor in db.query(models.Persona).filter(models.Persona.id.in_(actor_ids)).all()} if actor_ids else {}
     work_ids = {row.id for row in rows}
     from services.audio_listings import purchase_urls
-    purchases = purchase_urls(db, rows)
+    merged_ids = {}
+    purchases = purchase_urls(db, rows, merged_ids=merged_ids)
     work_ids_by_url: dict[str, set[str]] = defaultdict(set)
     for row in rows:
         work_ids_by_url[row.url].add(row.id)
@@ -217,6 +218,7 @@ def _get_approved_audio_work_submissions(db: Session) -> list[dict]:
             "title": row.title,
             "url": row.url,
             "purchaseUrls": purchases[row.id],
+            **({"mergedFromIds": merged_ids[row.id]} if row.id in merged_ids else {}),
             "coverUrl": row.coverUrl or "",
             "description": row.description or "",
             "creatorName": row.creatorName or "",

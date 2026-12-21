@@ -9,18 +9,18 @@ export const revalidate = 300;
 export const dynamicParams = true;
 type Props = { params: Promise<{ id: string }> };
 
-// Older DLsite cards keep resolving without adding a second item to the catalog.
-function aliases(work: { kind: string; links: { href: string }[] }) {
+// Older audio cards keep resolving without adding a second item to the catalog.
+function aliases(work: { kind: string; links: { href: string }[]; legacyAudioIds?: string[] }) {
   if (work.kind !== "audio") return [];
-  return work.links.flatMap(({ href }) => {
+  return (work.legacyAudioIds ?? []).concat(work.links.flatMap(({ href }) => {
     const code = /^https:\/\/www\.dlsite\.com\//i.test(href) && dlsiteCodeFromUrl(href);
     return code ? [code] : [];
-  });
+  }));
 }
 
 async function resolveWork(id: string) {
   const catalog = await getWorkCatalog();
-  return catalog.get(id) ?? (/^RJ[0-9]{6,8}$/.test(id)
+  return catalog.get(id) ?? (/^(?:RJ[0-9]{6,8}|audio-[a-zA-Z0-9_-]{1,100})$/.test(id)
     ? [...catalog.values()].find(work => aliases(work).includes(id)) : undefined);
 }
 

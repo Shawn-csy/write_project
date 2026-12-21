@@ -42,6 +42,7 @@ export interface CatalogWork extends WorkSummary, Pick<PublicScript, "coverCrop"
   isFree?: boolean;
   externalHref?: string;
   externalLabel?: string;
+  legacyAudioIds?: string[];
   links: WorkLink[];
   credits: Credit[];
   demos: WorkLink[];

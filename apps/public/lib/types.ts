@@ -182,6 +182,7 @@ export interface PublicDemoSubmission {
 
 export interface PublicAudioWork {
   purchaseUrls?: string[];
+  mergedFromIds?: string[];
   id: string;
   title: string;
   url: string;

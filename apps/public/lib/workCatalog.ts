@@ -7,7 +7,7 @@ import { gameCreditIdentity } from "./gameCredits";
 import { buildScriptGroups, type DemoCatalogBundle } from "./demoCatalog";
 import { publicScriptAttribution } from "./publicScriptAttribution";
 import { publicIdentityRoleLabel } from "./publicIdentityMetadata";
-import { audioWorkPublication, audioWorkPurchaseLabel, audioWorkSource, publicAudioWorkContent } from "./publicAudioWorkContent";
+import { audioWorkPublication, audioWorkPurchaseLabel, listingLabel, publicAudioWorkContent } from "./publicAudioWorkContent";
 import { publicAudioPerformers, publicDemoPerformers } from "./publicWorkPerformers";
 import { externalCoverSrc } from "./externalCover";
 import { cleanScriptSummary } from "./scriptSummary";
@@ -183,7 +183,7 @@ export function buildWorkCatalog(bundle: WorkBundle) {
     const performers = publicAudioPerformers(item);
     const { isAdult, introduction } = publicAudioWorkContent(item, performers);
     const publication = audioWorkPublication(item);
-    const purchaseLabel = audioWorkPurchaseLabel(item.url);
+    const purchaseLabel = audioWorkPurchaseLabel(item.url, item.purchaseUrls);
     const subtitleParts = [item.creatorName?.trim(), publication ? `${publication.label} ${publication.text}` : ""].filter(Boolean);
     const w = add({
       id: resolvedCardId,
@@ -199,13 +199,18 @@ export function buildWorkCatalog(bundle: WorkBundle) {
       externalLabel: purchaseLabel,
     });
     if (item.url) byUrl.set(item.url, w);
-    const platform = audioWorkSource(item.url) === "dlaf.jp" ? "DLsite" : audioWorkSource(item.url);
+    for (const oldId of item.mergedFromIds ?? []) {
+      if (!/^[a-zA-Z0-9_-]{1,100}$/.test(oldId)) continue;
+      (w.legacyAudioIds ??= []).push(`audio-${oldId}`);
+      audioIdToCardId.set(oldId, w.id);
+    }
+    const platform = listingLabel(item.url, item.purchaseUrls);
     const edition = item.id === "84de9b5e-4827-4b76-8476-f3705349a5cb" ? "免費版（前半部）" : item.accessType === "free" ? "免費版" : "";
     link(w, item.url, [platform || "作品頁", edition].filter(Boolean).join(" · "));
     for (const url of item.purchaseUrls ?? []) {
       if (url === item.url || !/^https:\/\//i.test(url)) continue;
       byUrl.set(url, w);
-      link(w, url, audioWorkSource(url) || "作品頁");
+      link(w, url, listingLabel(url, item.purchaseUrls) || "作品頁");
     }
     for (const p of performers) {
       credit(w, { role: "聲演", name: p.name, href: p.href, avatar: p.avatar });
