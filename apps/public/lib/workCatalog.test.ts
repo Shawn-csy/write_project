@@ -16,6 +16,13 @@ describe("public work cards", () => {
     expect(catalog.get("script-s1")).toMatchObject({ cover: "/media/cover.webp", coverCrop, coverDesign });
   });
 
+  it("keeps both verified purchase links on one audio card", () => {
+    const url = "https://cxc.today/zh/@circle/item/99";
+    const other = "https://www.dlsite.com/maniax/work/=/product_id/RJ123456.html";
+    const catalog = buildWorkCatalog({ audioWorks: [{ ...work("main"), url, purchaseUrls: [url, other] }] });
+    expect(catalog.get("audio-main")?.links).toEqual([{ href: url, label: "CxC" }, { href: other, label: "DLsite" }]);
+  });
+
   it("groups only confirmed editions, keeping each platform and the free excerpt", () => {
     const paid = work("ab1beed0-1359-4b1c-94aa-a61f44795023");
     const free = work("84de9b5e-4827-4b76-8476-f3705349a5cb");

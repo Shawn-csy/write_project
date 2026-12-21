@@ -131,6 +131,8 @@ export function PublicAudioWorkSubmissionInbox(): React.JSX.Element {
                 <Badge variant={item.status === "pending" ? "secondary" : item.status === "approved" ? "default" : "destructive"}>{item.status === "pending" ? "待審核" : item.status === "approved" ? "已核准" : "已退回"}</Badge>
                 <span className="text-xs text-muted-foreground">{formatDate(item.createdAt)}</span>
               </div>
+              {item.purchaseUrls?.filter(url => url !== item.url && url.startsWith("https://www.dlsite.com/")).map(url =>
+                <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline">DLsite<ExternalLink className="h-3 w-3" /></a>)}
               <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline">開啟作品<ExternalLink className="h-3 w-3" /></a>
             </div>
             <h3 className="mt-2 font-semibold">{item.title}</h3>

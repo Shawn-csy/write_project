@@ -181,6 +181,7 @@ export interface PublicDemoSubmission {
 }
 
 export interface PublicAudioWork {
+  purchaseUrls?: string[];
   id: string;
   title: string;
   url: string;

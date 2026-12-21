@@ -18,7 +18,7 @@ const permissions = {
   approver: "包含發布權限，另可直接核准或退回同一管理員旗下其他 Agent 的指定內容申請，包含 X 台本與 DLsite 音聲作品。核准後立即上架，不能自審。",
 };
 const operations: Record<string, string> = {
-  discover_x: "收錄 X 台本", discover_audio: "收錄 DLsite 音聲作品",
+  discover_x: "收錄 X 台本", discover_audio: "收錄 DLsite 音聲作品", merge_audio: "合併 DLsite 購買連結",
   create_demo: "新增 Demo", update_demo: "修改 Demo", review_demo: "審核 Demo", submit_demo: "送交 Demo 投稿",
   create_actor: "建立聲演身份", create_script: "匯入外部台本", review: "處理投稿",
 };
@@ -262,6 +262,7 @@ export function AgentCenter() {
               </div>
             </div>)}
           </section>}
+          {row.operation === "merge_audio" && <p className="rounded-md border p-3 text-sm">核准後會將 DLsite 購買連結加入指定的既有作品。請核對兩邊署名、封面及版本。</p>}
           {["discover_x", "discover_audio"].includes(row.operation) &&
             <p className="rounded-md border p-3 text-sm">核准後將公開收錄此作品。請先核對原始連結、作者或社團、授權及付費資訊。</p>}
           <Fields title="申請內容" proposed data={row.operation === "review" ? { queue: payload.queue, itemId: payload.itemId, ...changes } : { ...target, ...payload }} />

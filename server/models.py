@@ -828,3 +828,14 @@ class AgentApproval(Base):
     decidedAt = Column(BigInteger, nullable=True)
     decidedBy = Column(String, nullable=True)
     reason = Column(String, nullable=False, default="")
+
+
+class AudioPurchaseLink(Base):
+    """Verified alternate listing. The original work keeps its URL and identity."""
+    __tablename__ = "audio_purchase_links"
+    productKey = Column(String, primary_key=True)
+    audioWorkId = Column(String, ForeignKey("public_audio_work_submissions.id"), nullable=False, index=True)
+    url = Column(Text, nullable=False, unique=True)
+    mergedFromId = Column(String, ForeignKey("public_audio_work_submissions.id"), unique=True)
+    evidence = Column(Text, nullable=False)
+    createdAt = Column(BigInteger, nullable=False, default=lambda: int(time.time() * 1000))

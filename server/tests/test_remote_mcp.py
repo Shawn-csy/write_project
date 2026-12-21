@@ -543,3 +543,83 @@ def test_delegated_audio_approval_writes_source_credits_or_keeps_pending(client,
     audit = db_session.query(models.ManagementAudit).filter_by(action="review", targetId=work.id).one()
     assert {p["creditedAs"] for p in audit.after["participants"]} == {"配音員", "台本作者", "後製人員"}
     assert call(client, dot, "decide_delegated_approval", **decide, audio_credits=credits)["isError"]
+
+
+@pytest.mark.parametrize("outcome", ["approve", "reject", "stale"])
+def test_reviewed_dlsite_listing(client, db_session, monkeypatch, outcome):
+    from routers import public_bundle
+    from scripts import check_audio_work_releases as audio
+    db_session.join_transaction_mode = "create_savepoint"
+    item = setup_audio(db_session, monkeypatch)
+    item["title"] = "【推薦】跟踨狂學妹的獻身○【中文音聲】"
+    work = models.PublicAudioWorkSubmission(id="existing", title="跟蹤狂學妹的獻身計",
+        organizationId="circle", url="https://cxc.today/zh/@studio/item/7", status="approved")
+    db_session.add(work)
+    db_session.flush()
+    for role, name in [("voice_actor", "配音員"), ("script", "編劇"), ("cover_art", "畫師")]:
+        db_session.add(models.AudioWorkCredit(audioWorkId=work.id, role=role, creditedAs=name,
+            sourceRole=role, sourceUrl=work.url, provenance="official_page", checkedAt=1))
+    db_session.commit()
+    monkeypatch.setattr(audio, "get_text", lambda url: """
+        <dl><dt>劇本</dt><dd>編劇</dd><dt>插畫</dt><dd>畫師</dd><dt>聲優</dt><dd><a>配音員</a></dd></dl>""")
+    key = agent(client, "Muse")["token"]
+    dot = agent(client, "Dot", "approver")["token"]
+    args = dict(source="dlsite_RG77777", page=1, product_id="RJ12345678")
+    scan = call(client, key, "scan_dlsite_audio", source=args["source"])["structuredContent"]
+    assert scan["candidates"][0]["possibleDuplicates"][0]["id"] == "existing"
+    match, = call(client, key, "compare_dlsite_audio", **args)["structuredContent"]["possibleDuplicates"]
+    assert match["matchingRoles"] == ["cover_art", "scriptwriter", "voice_actor"]
+    assert call(client, key, "propose_dlsite_audio", **args)["structuredContent"]["status"] == "duplicate_review_required"
+    assert call(client, key, "propose_dlsite_audio", **args, confirm=True)["isError"]
+    assert call(client, key, "propose_dlsite_audio", **args,
+                distinct_reason="核對後為不同聲演重新錄製的版本")["structuredContent"]["previewId"]
+    merge = dict(**args, evidence="已核對封面、台本與聲演，同一版本")
+    assert call(client, key, "propose_dlsite_merge", **merge, target_id="other")["isError"]
+    merge["target_id"] = "existing"
+    preview = call(client, key, "propose_dlsite_merge", **merge)["structuredContent"]
+    receipt = call(client, key, "propose_dlsite_merge", **merge, confirm=True,
+                   preview_id=preview["previewId"])["structuredContent"]
+    assert not db_session.query(models.AudioPurchaseLink).count()
+    proposal, = call(client, dot, "list_delegated_approvals")["structuredContent"]["items"]
+    assert proposal["operation"] == "merge_audio" and proposal["current"]["mergeTarget"]["id"] == "existing"
+    if outcome == "stale":
+        work.title = "其他作品"
+        db_session.commit()
+    decision = dict(approval_id=receipt["approvalId"], snapshot_id=proposal["snapshotId"],
+                    decision="reject" if outcome == "reject" else "approve", reason="核對雙方原始作品及封面")
+    assert call(client, key, "decide_delegated_approval", **decision)["isError"]
+    result = call(client, dot, "decide_delegated_approval", **decision)
+    assert result["isError"] == (outcome == "stale")
+    assert db_session.query(models.AudioPurchaseLink).count() == int(outcome == "approve")
+    card, = public_bundle._get_approved_audio_work_submissions(db_session)
+    assert card["purchaseUrls"] == [work.url] + ([item["url"]] if outcome == "approve" else [])
+    if outcome == "approve":
+        assert call(client, dot, "decide_delegated_approval", **decision)["isError"]
+        assert call(client, key, "scan_dlsite_audio", source=args["source"])["structuredContent"]["candidates"] == []
+        assert db_session.query(models.ManagementAudit).filter_by(action="merge_audio").one().targetId == work.id
+
+
+def test_archived_listing_retains_unique_credit_and_replays_safely(db_session):
+    from scripts.merge_audio_listings import merge
+    from routers.public_bundle import _get_approved_audio_work_submissions
+    db = db_session
+    db.add(models.Organization(id="circle", name="社團"))
+    db.flush()
+    url = "https://www.dlsite.com/maniax/work/=/product_id/RJ111111.html"
+    primary = "https://cxc.today/zh/@Studio/item/1"
+    for wid, link in [("first", primary), ("second", url)]:
+        db.add(models.PublicAudioWorkSubmission(id=wid, title="標題", url=link,
+               organizationId="circle", status="approved", accessType="paid"))
+    db.flush()
+    db.add(models.AudioWorkCredit(audioWorkId="second", role="recording", creditedAs="錄音室",
+           sourceRole="錄音", sourceUrl=url, provenance="official_page", checkedAt=1))
+    db.flush()
+    pairs = [dict(targetUrl=primary, targetTitle="標題", archiveId="second", organizationId="circle",
+                  sourceUrl=url, productId="RJ111111", accessType="paid", evidence="出版社同一版本")]
+    assert merge(db, pairs) == 1
+    assert merge(db, pairs) == 0
+    card, = _get_approved_audio_work_submissions(db)
+    assert card["id"] == "first" and card["purchaseUrls"] == [primary, url]
+    assert card["credits"][0]["creditedAs"] == "錄音室"
+    assert db.get(models.PublicAudioWorkSubmission, "second").status == "merged"
+    assert db.query(models.ManagementAudit).filter_by(action="merge_audio").count() == 1

@@ -27,7 +27,7 @@ from urllib.request import Request, urlopen
 from bs4 import BeautifulSoup
 
 from database import SessionLocal
-from models import Organization, PublicAudioWorkSubmission
+from models import AudioPurchaseLink, Organization, PublicAudioWorkSubmission
 
 
 STUDIOS = {
@@ -318,7 +318,7 @@ def load_dlsite_catalog(db) -> tuple[dict, dict, set[str]]:
 
 def load_catalog(db, studios) -> tuple[dict[str, dict[str, set[str]]], set[str]]:
     catalog = {}
-    all_tokens = set()
+    all_tokens = {key for key, in db.query(AudioPurchaseLink.productKey)}
     for row in db.query(PublicAudioWorkSubmission.organizationId, PublicAudioWorkSubmission.url,
                         PublicAudioWorkSubmission.title).filter(PublicAudioWorkSubmission.status.in_(CATALOG_STATUSES)):
         existing = catalog.setdefault(row.organizationId, {"urls": set(), "tokens": set(), "titles": set()})

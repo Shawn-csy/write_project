@@ -202,6 +202,11 @@ export function buildWorkCatalog(bundle: WorkBundle) {
     const platform = audioWorkSource(item.url) === "dlaf.jp" ? "DLsite" : audioWorkSource(item.url);
     const edition = item.id === "84de9b5e-4827-4b76-8476-f3705349a5cb" ? "免費版（前半部）" : item.accessType === "free" ? "免費版" : "";
     link(w, item.url, [platform || "作品頁", edition].filter(Boolean).join(" · "));
+    for (const url of item.purchaseUrls ?? []) {
+      if (url === item.url || !/^https:\/\//i.test(url)) continue;
+      byUrl.set(url, w);
+      link(w, url, audioWorkSource(url) || "作品頁");
+    }
     for (const p of performers) {
       credit(w, { role: "聲演", name: p.name, href: p.href, avatar: p.avatar });
     }

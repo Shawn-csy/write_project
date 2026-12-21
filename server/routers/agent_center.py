@@ -190,7 +190,7 @@ def agent_status(
 # Fail closed for future operation/queue types and keep private feedback,
 # identity claims, and administration out of the delegated inbox.
 DELEGATED_OPERATIONS = (
-    "create_script", "discover_x", "discover_audio",
+    "create_script", "discover_x", "discover_audio", "merge_audio",
     "submit_demo", "review_demo", "create_demo", "update_demo",
 )
 DELEGATED_QUEUES = ("audio_work", "resource", "demo")
@@ -273,13 +273,15 @@ def execute(row, actor, tasks, db, *, audio_credits=None):
 
     args = dict(row.arguments)
     data = args.pop("payload")
-    if row.operation in ("discover_x", "discover_audio"):
+    if row.operation in ("discover_x", "discover_audio", "merge_audio"):
         from routers import mcp_discovery as discovery
 
         if row.operation == "discover_x":
             return discovery.propose_x(discovery.XScript.model_validate(data), tasks, db, actor)
+        if row.operation == "merge_audio":
+            return discovery.propose_merge(discovery.AudioMerge.model_validate(data), tasks, db, actor)
         return discovery.apply_audio_proposal(
-            discovery.AudioWork.model_validate(data), tasks, db, actor, reviewed_credits=audio_credits,
+            discovery.AudioNew.model_validate(data), tasks, db, actor, reviewed_credits=audio_credits,
         )
     if row.operation == "review":
         return mcp_reviews.decide(mcp_reviews.Decision.model_validate(data), tasks, db, actor)

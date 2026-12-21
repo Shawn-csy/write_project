@@ -128,7 +128,7 @@ def list_public_audio_work_submissions(
     if status not in {None, "all", "pending", "approved", "rejected"}:
         raise HTTPException(status_code=400, detail="Invalid status")
 
-    query = db.query(models.PublicAudioWorkSubmission)
+    query = db.query(models.PublicAudioWorkSubmission).filter(models.PublicAudioWorkSubmission.status != "merged")
     if status and status != "all":
         query = query.filter(models.PublicAudioWorkSubmission.status == status)
     normalized_q = (q or "").strip()
@@ -137,6 +137,8 @@ def list_public_audio_work_submissions(
         query = query.filter(
             models.PublicAudioWorkSubmission.title.ilike(like_q)
             | models.PublicAudioWorkSubmission.url.ilike(like_q)
+            | models.PublicAudioWorkSubmission.id.in_(db.query(models.AudioPurchaseLink.audioWorkId).filter(
+                models.AudioPurchaseLink.url.ilike(like_q)))
             | models.PublicAudioWorkSubmission.creatorName.ilike(like_q)
             | models.PublicAudioWorkSubmission.contactEmail.ilike(like_q)
         )
@@ -160,9 +162,12 @@ def list_public_audio_work_submissions(
 
     other_credits = other_source_credits(db, [row.id for row in rows])
     participants = catalog_participants(db, [row.id for row in rows])
+    from services.audio_listings import purchase_urls
+    urls = purchase_urls(db, rows)
     return schemas.PublicAudioWorkSubmissionListResponse(
         total=total,
-        items=[_serialize_audio_work_submission(row, participants[row.id], other_credits[row.id]) for row in rows],
+        items=[{**_serialize_audio_work_submission(row, participants[row.id], other_credits[row.id]),
+                "purchaseUrls": urls[row.id]} for row in rows],
     )
 
 
@@ -185,6 +190,8 @@ def update_public_audio_work_submission_status(
     )
     if not row:
         raise HTTPException(status_code=404, detail="Audio work submission not found")
+    if row.status == "merged":
+        raise HTTPException(409, "此作品已合併")
     require_decision(ownerId, "audio_work", row.status, payload.status)
     before = review_snapshot(row)
 
@@ -261,7 +268,9 @@ def update_public_audio_work_submission_status(
     )
     from services.work_participations import other_source_credits
 
-    return _serialize_audio_work_submission(row, participants, other_source_credits(db, [row.id])[row.id])
+    from services.audio_listings import purchase_urls
+    return {**_serialize_audio_work_submission(row, participants, other_source_credits(db, [row.id])[row.id]),
+            "purchaseUrls": purchase_urls(db, [row])[row.id]}
 
 
 def _directory_organizations_query(db: Session, q: Optional[str]):

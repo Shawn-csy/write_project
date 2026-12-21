@@ -1373,6 +1373,7 @@ class PublicAudioWorkSubmissionResponse(BaseModel):
 
 
 class PublicAudioWorkSubmissionRecord(BaseModel):
+    purchaseUrls: List[str] = []
     participants: List[WorkParticipantInput] = []
     unresolvedParticipantCount: int = 0
     otherSourceCredits: List[Dict[str, str]] = []

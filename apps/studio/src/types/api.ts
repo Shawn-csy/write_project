@@ -540,6 +540,7 @@ export interface PublicDemoSubmissionListResponse {
 }
 
 export interface PublicAudioWorkSubmissionRecord {
+  purchaseUrls?: string[];
   participants?: import("@write/public-ui/WorkParticipantEditor").WorkParticipantInput[];
   unresolvedParticipantCount?: number;
   otherSourceCredits?: Array<{ sourceRole: string; creditedAs: string; sourceUrl: string }>;

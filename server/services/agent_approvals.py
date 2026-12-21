@@ -35,7 +35,7 @@ def approval_gate(db, actor, operation, payload, current=None, *, discovery_id=N
     # actor/content fingerprint separately for revalidation at execution.
     if discovery_id:
         arguments.update(discoveryId=discovery_id, snapshotDigest=key)
-        key = fingerprint([operation, discovery_id])
+        key = fingerprint(["discover_audio" if operation == "merge_audio" else operation, discovery_id])
     now = now_ms()
     if actor.approval is not None:
         row = actor.approval

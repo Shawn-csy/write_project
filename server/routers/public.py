@@ -479,7 +479,9 @@ def create_public_audio_work_submission(
         models.PublicAudioWorkSubmission.url == payload.url,
         models.PublicAudioWorkSubmission.status.in_(["pending", "approved"]),
     ).first()
-    if duplicate:
+    from scripts.check_audio_work_releases import product_token
+    product = product_token(payload.url)
+    if duplicate or (product and db.get(models.AudioPurchaseLink, product)):
         raise HTTPException(status_code=409, detail="這個作品連結已投稿或已公開")
     if payload.organizationId and not db.query(models.Organization.id).filter(models.Organization.id == payload.organizationId).first():
         raise HTTPException(status_code=400, detail="找不到所屬組織")

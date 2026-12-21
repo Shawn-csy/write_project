@@ -27,7 +27,8 @@ export function PublicAudioWorkCard({ work, organization, highlightCover = false
   const hasDistinctCreator = creatorName && creatorName !== organizationName;
   const publication = audioWorkPublication(work);
   const sourceLabel = audioWorkPurchaseLabel(work.url);
-  const creditSources = sources.filter((url) => url !== work.url);
+  const purchases = [...new Set(work.purchaseUrls ?? [])].filter(url => url !== work.url && /^https:\/\//i.test(url));
+  const creditSources = sources.filter((url) => url !== work.url && !purchases.includes(url));
   return <PublicCatalogWorkCard
     title={work.title}
     href={work.url}
@@ -76,6 +77,9 @@ export function PublicAudioWorkCard({ work, organization, highlightCover = false
         : <span>{creatorName}</span>)}
       {publication && <time dateTime={publication.dateTime}>{publication.label} {publication.text}</time>}
     </div>
+    {purchases.length > 0 && <div className="mt-2 flex flex-wrap gap-3 text-sm">
+      {[work.url, ...purchases].map(url => <PublicContentLink key={url} href={url} target="_blank" rel="noopener noreferrer" appearance="source" arrow>{audioWorkPurchaseLabel(url)}</PublicContentLink>)}
+    </div>}
     {attribution && <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{attribution}</p>}
     {performers.length > 0 && <div className="mt-2"><PublicCast performers={performers} compact /></div>}
   </PublicCatalogWorkCard>;

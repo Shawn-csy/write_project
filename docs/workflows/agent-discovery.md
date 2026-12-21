@@ -51,3 +51,10 @@ X 台本請核對作者原帖、原文連結、署名和授權。DLsite 請核�
 - 核准後才會建立公開台本或音聲作品。DLsite 核准前會重查頁面。商品移頁、價格或內容改變時應重新核對。署名欄供審核參考，不會自動建立參與者身分。
 - 同一作品由多個 Agent 送審共用一個待核准名額。其他 Agent 看到 `already_pending` 時不用再送。已明確拒絕或執行的提案不會由掃描流程重送。24 小時過期或權限變更失效後可重新預覽。
 - 用 `get_approval_status(approval_id)` 追蹤自己的申請。只有 `executed` 代表後端已執行，公開站快取另有更新時間。
+
+### DLsite 跨平台查重與合併
+
+1. 在每頁 `scan_dlsite_audio` 結果先看 `possibleDuplicates`。再以 `compare_dlsite_audio(source, page, product_id)` 讀取商品頁的劇本、聲優、插畫，核對既有作品的 `id`、網址、署名與付費類型。標題相近或同班底僅提示可能重複。核對兩個商品的封面、版本與內容，勿把重錄、試聽或免費版當成同一商品。
+2. 確認同作且販售類型一致時，呼叫 `propose_dlsite_merge(source, page, product_id, target_id, evidence)`。填入既有作品 ID 和 8 至 500 字的查證依據。核對預覽後用相同參數另帶 `confirm=true`、`preview_id` 送審。此操作只把新的 DLsite 購買入口加入既有作品。原新增案若已退回，仍可憑原始參數改送合併案。
+3. 若 `propose_dlsite_audio` 回覆 `duplicate_review_required`，確實為不同版本時才提供 `distinct_reason` 說明差異，重新預覽並送審。證據不足先保留待查，禁止自動批次核准。
+4. 代審 `merge_audio` 時以 `list_delegated_approvals` 讀取快照，核對 `current.mergeTarget` 和商品來源，以 `decide_delegated_approval` 提交決定、原因和快照 ID，省略 `audio_credits`。不能自審。核准後沿用原卡和署名，新增購買連結。來源或目標變更須重新核對。
