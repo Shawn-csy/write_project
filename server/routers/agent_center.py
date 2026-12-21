@@ -342,7 +342,7 @@ def _decide(approval_id, payload, background_tasks, db, owner, *, delegate=None)
         row.status, row.pendingKey, row.decidedAt = "rejected", None, now_ms()
         details = {"agentId": agent.id, "operation": row.operation}
         if delegate is not None:
-            details["decidedByAgentId"] = delegate.agent_id
+            details.update(decidedByAgentId=delegate.agent_id, snapshotId=payload.snapshotId, reason=row.reason)
         record(db, delegate or owner, "reject", "approval", row.id, {}, details)
         db.commit()
         return {"status": "rejected"}
@@ -357,6 +357,8 @@ def _decide(approval_id, payload, background_tasks, db, owner, *, delegate=None)
         ):
             raise HTTPException(409, "Agent 權限已變更，請重新送審")
         actor.delegated_decider = delegate
+        if delegate is not None:
+            actor.delegated_snapshot_id = payload.snapshotId
         result = execute(row, actor, background_tasks, db)
         if row.status != "executed":
             raise HTTPException(409, "操作未執行，請重新送審")

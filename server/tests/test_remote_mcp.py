@@ -295,6 +295,8 @@ def test_delegated_approval_through_bearer(client, db_session):
     assert audit.role == "approver" and audit.source == "mcp"
     assert audit.after["agentId"] == proposer["agent"]["id"]
     assert audit.after["decidedByAgentId"] == approver["agent"]["id"]
+    assert audit.after["snapshotId"] == item["snapshotId"]
+    assert audit.after["reason"] == args["reason"]
 
 
 def test_delegated_approval_stays_with_owner_and_can_be_revoked(client, db_session, monkeypatch):
@@ -332,3 +334,25 @@ def test_delegated_approval_stays_with_owner_and_can_be_revoked(client, db_sessi
     assert call(client, dot["token"], "list_delegated_approvals")["isError"]
     assert db_session.get(models.PublicDemoSubmission, "local").status == "pending"
     assert db_session.get(models.PublicDemoSubmission, "foreign").status == "pending"
+
+
+def test_delegated_approval_does_not_apply_to_changed_submission(client, db_session):
+    muse = agent(client)["token"]
+    dot = agent(client, "Dot", "approver")["token"]
+    row = models.PublicDemoSubmission(id="draft", scriptType="external", demoUrl="https://example.com/a")
+    db_session.add(row)
+    db_session.commit()
+    receipt = client.patch("/api/admin/mcp/demos/submissions/draft/status", headers={"X-MCP-Key": muse},
+                           json={"status": "approved"})
+    assert receipt.status_code == 202
+    item, = call(client, dot, "list_delegated_approvals")["structuredContent"]["items"]
+    assert item["current"]["demoUrl"] == "https://example.com/a"
+    row.demoUrl = "https://example.com/b"
+    db_session.commit()
+    db_session.join_transaction_mode = "create_savepoint"
+    result = call(client, dot, "decide_delegated_approval", approval_id=item["id"],
+                  snapshot_id=item["snapshotId"], decision="approve", reason="Reviewed original source")
+    assert result["isError"]
+    assert db_session.get(models.PublicDemoSubmission, "draft").status == "pending"
+    assert db_session.get(models.PublicDemoSubmission, "draft").demoUrl == "https://example.com/b"
+    assert db_session.query(models.ManagementAudit).filter_by(action="approve", targetId=item["id"]).count() == 0

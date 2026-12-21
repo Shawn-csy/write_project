@@ -51,7 +51,7 @@ def approval_gate(db, actor, operation, payload, current=None, *, discovery_id=N
         details = {"agentId": actor.agent_id, "operation": operation}
         decider = getattr(actor, "delegated_decider", None)
         if decider is not None:
-            details["decidedByAgentId"] = decider.agent_id
+            details.update(decidedByAgentId=decider.agent_id, snapshotId=actor.delegated_snapshot_id, reason=row.reason)
         record(db, decider or row.decidedBy, "approve", "approval", row.id, {}, details)
         db.flush()
         return None
