@@ -22,6 +22,18 @@ const messages = {
     "copied": "已複製到剪貼簿。",
     "failed": "無法存取剪貼簿。已選取預覽文字，可手動複製。"
   },
+  "cxcExport": {
+    "title": "複製至 CXC 編輯器",
+    "description": "依目前標記規則轉換為乾淨的富文本 HTML，複製後可直接貼進 CXC 文字編輯器。",
+    "preserveBlankLines": "保留空行（若在 CXC 使用「全篇自動段落距離」可取消勾選）",
+    "supportedStyles": "支援：粗體、斜體、底線、刪除線、引言、對齊、水平線",
+    "previewLabel": "CXC 匯出預覽",
+    "copyButton": "複製富文本",
+    "copied": "已複製",
+    "copiedHint": "已複製富文本格式，可直接切換至 CXC 編輯器貼上（Ctrl/Cmd + V）。",
+    "copyError": "無法存取剪貼簿，請直接在上方預覽區全選並手動複製。",
+    "close": "關閉"
+  },
   "productionExport": {
     "title": "製作台本匯出",
     "description": "選擇 Word 匯出時各標記的格式。初始值來自目前主題，也可為這一次匯出調整。",
@@ -174,6 +186,7 @@ const messages = {
     "downloadFountain": "下載 .fountain",
     "downloadDoc": "下載 Word (.doc)",
     "downloadProductionScript": "製作台本（Word）",
+    "copyForCxc": "複製至 CXC 編輯器",
     "downloadXlsx": "下載 Excel (.xlsx)",
     "exportGoogleDocs": "匯出到 Google Docs",
     "exportGoogleDocsTable": "匯出到 Google Docs",
@@ -2134,6 +2147,8 @@ const messages = {
     "quickStyle": "常用外觀",
     "bold": "粗體",
     "italic": "斜體",
+    "underline": "底線",
+    "strikethrough": "刪除線",
     "highlight": "背景標示",
     "defaultColor": "預設",
     "advancedStyle": "進階外觀",

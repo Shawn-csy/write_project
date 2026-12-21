@@ -198,4 +198,37 @@ describe("useLiveEditorDownloadOptions", () => {
 
     expect(result.current.some((o) => o.id === "google-docs-table")).toBe(false);
   });
+
+  it("opens the CXC editor export dialog and previews formatted content", () => {
+    const markerConfigs = [
+      {
+        id: "bold",
+        label: "粗體",
+        type: "inline",
+        matchMode: "enclosure",
+        start: "**",
+        end: "**",
+        priority: 100,
+        style: { fontWeight: "bold" },
+      },
+    ];
+    const { result } = renderHook(() =>
+      useLiveEditorDownloadOptions({
+        t: (key) => key,
+        title: "CXC 測試",
+        content: "這是**重點**文字",
+        renderedHtmlRef: baseRef,
+        markerConfigs,
+      })
+    );
+
+    const option = () => result.current.find((item) => item.id === "cxc-editor-copy");
+    expect(option()).toBeDefined();
+    act(() => {
+      option()?.onClick?.();
+    });
+    render(option()?.renderDialog?.());
+    const preview = screen.getByLabelText("cxcExport.previewLabel");
+    expect(preview.innerHTML).toBe("<p>這是<strong>重點</strong>文字</p>");
+  });
 });

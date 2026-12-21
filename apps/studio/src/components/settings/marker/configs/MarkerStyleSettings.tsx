@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Italic, SlidersHorizontal } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Italic, SlidersHorizontal, Strikethrough, Underline } from "lucide-react";
 import { Button } from "../../../ui/button";
 import { MARKER_COLORS } from "../../../../constants/markerColors";
 import { cn } from "../../../../lib/utils";
@@ -24,6 +24,20 @@ export function MarkerStyleSettings({ config, idx, updateMarker }: MarkerConfigE
     const toggleFontStyle = (field: string, onValue: string, offValue = 'normal') => {
         const current = config.style?.[field];
         updateStyle(field, current === onValue ? offValue : onValue);
+    };
+
+    const decorationTokens = String(config.style?.textDecoration || "")
+        .split(/\s+/)
+        .map((token) => token.trim().toLowerCase())
+        .filter((token) => token === "underline" || token === "line-through");
+    const hasUnderline = decorationTokens.includes("underline");
+    const hasStrikethrough = decorationTokens.includes("line-through");
+
+    const toggleTextDecoration = (token: "underline" | "line-through") => {
+        const next = decorationTokens.includes(token)
+            ? decorationTokens.filter((item) => item !== token)
+            : [...decorationTokens, token];
+        updateStyle("textDecoration", next.length > 0 ? next.join(" ") : undefined);
     };
 
     const setAlign = (value: string | undefined) => updateStyle('textAlign', value);
@@ -54,6 +68,26 @@ export function MarkerStyleSettings({ config, idx, updateMarker }: MarkerConfigE
                     >
                         <Italic className="h-3 w-3" />
                         {t("markerStyle.italic")}
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={hasUnderline ? "secondary" : "outline"}
+                        className="h-8 gap-1.5 px-2.5 text-xs"
+                        onClick={() => toggleTextDecoration("underline")}
+                    >
+                        <Underline className="h-3 w-3" />
+                        {t("markerStyle.underline")}
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={hasStrikethrough ? "secondary" : "outline"}
+                        className="h-8 gap-1.5 px-2.5 text-xs"
+                        onClick={() => toggleTextDecoration("line-through")}
+                    >
+                        <Strikethrough className="h-3 w-3" />
+                        {t("markerStyle.strikethrough")}
                     </Button>
                     <Button
                         type="button"

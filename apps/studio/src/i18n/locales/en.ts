@@ -22,6 +22,18 @@ const messages = {
     "copied": "Copied to the clipboard.",
     "failed": "Clipboard access failed. The preview text is selected for manual copying."
   },
+  "cxcExport": {
+    "title": "Copy for CXC Editor",
+    "description": "Converts active marker styles into clean rich HTML ready to paste into the CXC text editor.",
+    "preserveBlankLines": "Keep blank lines (uncheck if using CXC auto paragraph spacing)",
+    "supportedStyles": "Supports: bold, italic, underline, strikethrough, blockquote, alignment, divider",
+    "previewLabel": "CXC export preview",
+    "copyButton": "Copy Rich Text",
+    "copied": "Copied",
+    "copiedHint": "Copied as rich text. Paste directly into the CXC editor (Ctrl/Cmd + V).",
+    "copyError": "Clipboard access failed. Select the preview text above and copy manually.",
+    "close": "Close"
+  },
   "productionExport": {
     "title": "Export production script",
     "description": "Choose how each marker appears in Word. The current theme supplies the defaults, which you can adjust for this export.",
@@ -174,6 +186,7 @@ const messages = {
     "downloadFountain": "Download .fountain",
     "downloadDoc": "Download Word (.doc)",
     "downloadProductionScript": "Production script (Word)",
+    "copyForCxc": "Copy for CXC Editor",
     "downloadXlsx": "Download Excel (.xlsx)",
     "exportGoogleDocs": "Export to Google Docs",
     "exportGoogleDocsTable": "Export multi-column table to Google Docs",
@@ -2134,6 +2147,8 @@ const messages = {
     "quickStyle": "Common Style",
     "bold": "Bold",
     "italic": "Italic",
+    "underline": "Underline",
+    "strikethrough": "Strikethrough",
     "highlight": "Highlight",
     "defaultColor": "Default",
     "advancedStyle": "Advanced Style",

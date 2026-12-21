@@ -1,5 +1,6 @@
 import { createElement, useCallback, useMemo, useState } from "react";
-import { FileText } from "lucide-react";
+import { ClipboardCopy, FileText } from "lucide-react";
+import { CxcExportDialog } from "../../components/export/CxcExportDialog";
 import { ProductionScriptExportDialog } from "../../components/export/ProductionScriptExportDialog";
 import { buildExportMetadata, type ExportMetadataSource } from "../../lib/exportMetadata";
 import { exportProductionScriptAsDocx } from "../../lib/api/export";
@@ -40,6 +41,7 @@ export function useLiveEditorDownloadOptions({
   metadataSource,
 }: UseLiveEditorDownloadOptionsParams) {
   const [productionExportOpen, setProductionExportOpen] = useState(false);
+  const [cxcExportOpen, setCxcExportOpen] = useState(false);
   const getRenderedHtml = useCallback(async () => {
     let currentHtml = renderedHtmlRef.current.processed || renderedHtmlRef.current.raw;
     if (!currentHtml && ensureRenderedHtml) {
@@ -91,6 +93,19 @@ export function useLiveEditorDownloadOptions({
         onExport: (mapping) => exportProductionScriptAsDocx(
           buildProductionScriptExport(content, { ...metadataSource, title }, markerConfigs, mapping),
         ),
+      }) : null,
+    },
+    {
+      id: "cxc-editor-copy",
+      label: t("publicReader.copyForCxc"),
+      icon: ClipboardCopy,
+      disabled: !content.trim(),
+      onClick: () => setCxcExportOpen(true),
+      renderDialog: () => cxcExportOpen ? createElement(CxcExportDialog, {
+        t,
+        content,
+        markerConfigs,
+        onClose: () => setCxcExportOpen(false),
       }) : null,
     },
   ];

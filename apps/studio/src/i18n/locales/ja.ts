@@ -22,6 +22,18 @@ const messages = {
     "copied": "クリップボードにコピーしました。",
     "failed": "クリップボードにアクセスできませんでした。選択したプレビューから手動でコピーできます。"
   },
+  "cxcExport": {
+    "title": "CXC エディタ用にコピー",
+    "description": "現在のマーカールールをきれいなリッチテキスト HTML に変換します。コピーしてそのまま CXC エディタへ貼り付けられます。",
+    "preserveBlankLines": "空行を保持（CXC の自動段落間隔を使う場合はオフにできます）",
+    "supportedStyles": "対応：太字・斜体・下線・取り消し線・引用・配置・水平線",
+    "previewLabel": "CXC 出力プレビュー",
+    "copyButton": "リッチテキストをコピー",
+    "copied": "コピーしました",
+    "copiedHint": "リッチテキスト形式でコピーしました。CXC エディタにそのまま貼り付けてください（Ctrl/Cmd + V）。",
+    "copyError": "クリップボードにアクセスできませんでした。上のプレビューを選択して手動でコピーしてください。",
+    "close": "閉じる"
+  },
   "productionExport": {
     "title": "制作用台本の書き出し",
     "description": "各マーカーの Word 形式を選択します。現在のテーマの設定を、この書き出し用に調整できます。",
@@ -174,6 +186,7 @@ const messages = {
     "downloadFountain": ".fountain をダウンロード",
     "downloadDoc": "Word (.doc) をダウンロード",
     "downloadProductionScript": "制作用台本（Word）",
+    "copyForCxc": "CXC エディタ用にコピー",
     "downloadXlsx": "Excel (.xlsx) をダウンロード",
     "exportGoogleDocs": "Google Docs に書き出す",
     "exportGoogleDocsTable": "複数列テーブルを Google Docs に書き出す",
@@ -2137,6 +2150,8 @@ const messages = {
     "quickStyle": "よく使う外観",
     "bold": "太字",
     "italic": "斜体",
+    "underline": "下線",
+    "strikethrough": "取り消し線",
     "highlight": "背景を付ける",
     "defaultColor": "既定",
     "advancedStyle": "詳細な外観",
