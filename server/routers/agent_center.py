@@ -1,4 +1,4 @@
-"""Studio manages identities and executes immutable proposals. No agent-side approval route."""
+"""Studio manages identities. Delegated approvers can decide eligible immutable proposals."""
 
 import os
 import secrets
@@ -25,7 +25,7 @@ from dependencies import (
     get_local_mcp_admin_user_id,
     is_admin_user,
 )
-from services.agent_approvals import now_ms
+from services.agent_approvals import fingerprint, now_ms
 from services.management_access import (
     KEYS,
     ROLES,
@@ -38,7 +38,7 @@ from services.management_access import (
 from services.management_audit import record
 
 router = APIRouter(prefix="/api/admin", tags=["agent-center"])
-Role = Literal["read", "review", "publish"]
+Role = Literal["read", "review", "publish", "approver"]
 Approval = models.AgentApproval
 Agent = models.ManagedAgent
 
@@ -82,7 +82,7 @@ def agent_view(agent):
         "revision": agent.revision,
         "createdAt": agent.createdAt,
         "environment": agent.id.startswith("env-"),
-        "maxRole": agent.id[4:] if agent.id.startswith("env-") else "publish",
+        "maxRole": agent.id[4:] if agent.id.startswith("env-") else "approver",
     }
 
 
@@ -187,6 +187,71 @@ def agent_status(
     return {"id": row.id, "status": status(row), "reason": row.reason, "expiresAt": row.expiresAt}
 
 
+# Fail closed for future operation/queue types and keep private feedback,
+# identity claims, and administration out of the delegated inbox.
+DELEGATED_OPERATIONS = ("create_script", "submit_demo", "review_demo", "create_demo", "update_demo")
+DELEGATED_QUEUES = ("audio_work", "resource", "demo")
+
+
+def require_approver(actor):
+    if not isinstance(actor, MCPActor) or actor.role != "approver" or actor.agent_id.startswith("env-"):
+        raise HTTPException(403, "需要高級審核權限")
+
+
+def eligible(delegate):
+    return (
+        (Approval.ownerId == str(delegate))
+        & (Approval.agentId != delegate.agent_id)
+        & (
+            Approval.operation.in_(DELEGATED_OPERATIONS)
+            | ((Approval.operation == "review")
+               & Approval.arguments["payload"]["queue"].as_string().in_(DELEGATED_QUEUES))
+        )
+    )
+
+
+def review_snapshot_id(row):
+    return fingerprint([row.id, row.operation, row.arguments, row.current, row.createdAt, row.expiresAt])
+
+
+@router.get("/mcp/delegated-approvals")
+def delegated_proposals(
+    response: Response,
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    actor=Depends(get_local_mcp_admin_user_id),
+):
+    require_approver(actor)
+    response.headers["Cache-Control"] = "private, no-store"
+    query = db.query(Approval).filter(eligible(actor), Approval.status == "pending", Approval.expiresAt > now_ms())
+    rows = query.order_by(Approval.createdAt.desc(), Approval.id.desc()).offset(offset).limit(limit).all()
+    return {"total": query.count(), "items": [
+        {**proposal_view(row), "snapshotId": review_snapshot_id(row)} for row in rows
+    ]}
+
+
+class DelegatedDecision(Decision):
+    snapshotId: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/mcp/delegated-approvals/{approval_id}/decision")
+def decide_delegated(
+    approval_id: str,
+    payload: DelegatedDecision,
+    background_tasks: BackgroundTasks,
+    response: Response,
+    db: Session = Depends(get_db),
+    actor=Depends(get_local_mcp_admin_user_id),
+):
+    require_approver(actor)
+    if not payload.reason.strip():
+        raise HTTPException(422, "請填寫審核理由")
+    response.headers["Cache-Control"] = "private, no-store"
+    return _decide(approval_id, payload, background_tasks, db, str(actor), delegate=actor)
+
+
 def execute(row, actor, tasks, db):
     # Explicitly typed dispatch only. No client-selected URL, method or executable.
     from routers import external_public_scripts, mcp_demos, mcp_reviews, public
@@ -233,11 +298,33 @@ def decide(
     db: Session = Depends(get_db),
     owner=Depends(studio),
 ):
-    ref = db.query(Approval.agentId).filter_by(id=approval_id).first()
+    return _decide(approval_id, payload, background_tasks, db, owner)
+
+
+def _decide(approval_id, payload, background_tasks, db, owner, *, delegate=None):
+    query = db.query(Approval).filter_by(id=approval_id)
+    if delegate is not None:
+        query = query.filter(eligible(delegate))
+    ref = query.with_entities(Approval.agentId).first()
     if not ref:
         raise HTTPException(404, "找不到申請")
-    agent = resolve_agent(db, ref.agentId, lock=True)
-    row = db.query(Approval).filter_by(id=approval_id).with_for_update().populate_existing().one()
+    ids = {ref.agentId}
+    if delegate is not None:
+        ids.add(delegate.agent_id)
+    locked = {ident: resolve_agent(db, ident, lock=True) for ident in sorted(ids)}
+    if delegate is not None:
+        refreshed = active_actor(locked[delegate.agent_id])
+        require_approver(refreshed)
+        if (str(refreshed) != owner or refreshed.credential != delegate.credential
+                or refreshed.revision != delegate.revision or not is_admin_user(db, refreshed)):
+            raise HTTPException(403, "高級審核權限已變更")
+        delegate = refreshed
+    agent = locked[ref.agentId]
+    row = query.with_for_update().populate_existing().first()
+    if row is None:
+        raise HTTPException(404, "找不到申請")
+    if delegate is not None and payload.snapshotId != review_snapshot_id(row):
+        raise HTTPException(409, "審核快照已變更，請重新讀取")
     if status(row) != "pending":
         raise HTTPException(409, "申請已失效或已處理")
     # Row locks protect PostgreSQL. A conditional claim also protects SQLite,
@@ -253,7 +340,10 @@ def decide(
     row.reason = payload.reason.strip()
     if payload.decision == "reject":
         row.status, row.pendingKey, row.decidedAt = "rejected", None, now_ms()
-        record(db, owner, "reject", "approval", row.id, {}, {"agentId": agent.id, "operation": row.operation})
+        details = {"agentId": agent.id, "operation": row.operation}
+        if delegate is not None:
+            details.update(decidedByAgentId=delegate.agent_id, snapshotId=payload.snapshotId, reason=row.reason)
+        record(db, delegate or owner, "reject", "approval", row.id, {}, details)
         db.commit()
         return {"status": "rejected"}
     try:
@@ -266,6 +356,9 @@ def decide(
             or not is_admin_user(db, actor)
         ):
             raise HTTPException(409, "Agent 權限已變更，請重新送審")
+        actor.delegated_decider = delegate
+        if delegate is not None:
+            actor.delegated_snapshot_id = payload.snapshotId
         result = execute(row, actor, background_tasks, db)
         if row.status != "executed":
             raise HTTPException(409, "操作未執行，請重新送審")

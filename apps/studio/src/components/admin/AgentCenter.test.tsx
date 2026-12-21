@@ -79,3 +79,22 @@ it("shows discovery evidence and the publication consequence before approval", a
   expect(screen.getByText(/核准後將公開收錄/)).toBeTruthy();
   expect(decideProposal).not.toHaveBeenCalled();
 });
+
+it("lets Studio grant advanced review only to a managed agent", async () => {
+  const managed = { ...agent, maxRole: "approver" } as const;
+  const environment = { ...agent, id: "env-publish", name: "環境金鑰", environment: true };
+  vi.mocked(listAgents).mockResolvedValue([managed, environment]);
+  vi.mocked(updateAgent).mockResolvedValue({ agent: { ...managed, role: "approver" }, token: null });
+  render(<AgentCenter />);
+  fireEvent.click(screen.getByText("Agent 與權限"));
+  const [managedButton, envButton] = await screen.findAllByText("設定權限");
+  fireEvent.click(envButton);
+  expect(screen.queryByRole("radio", { name: /高級審核/ })).toBeNull();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(managedButton);
+  fireEvent.click(screen.getByRole("radio", { name: /高級審核/ }));
+  expect(updateAgent).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("儲存設定"));
+  await waitFor(() => expect(updateAgent).toHaveBeenCalledWith(managed, "approver", true, false));
+});

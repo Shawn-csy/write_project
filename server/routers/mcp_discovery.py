@@ -129,7 +129,7 @@ def sources(db: Session = Depends(get_db), actor=Depends(agent)):
         "xQueries": QUERIES, "maxPostsPerBatch": 25,
         "dlsite": [{"source": key, "studio": studios[studio]["name"], "category": category}
                    for key, (studio, _, category, _) in sorted(circles.items())],
-        "canPropose": actor.role == "publish", "requiresApproval": True,
+        "canPropose": actor.role in ("publish", "approver"), "requiresApproval": True,
     }
 
 

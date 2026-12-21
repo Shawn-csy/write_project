@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 import models
 
-ROLES = ("read", "review", "publish")
+ROLES = ("read", "review", "publish", "approver")
 KEYS = {"read": "MCP_READ_API_KEY", "review": "MCP_REVIEW_API_KEY", "publish": "MCP_LOCAL_API_KEY"}
 
 

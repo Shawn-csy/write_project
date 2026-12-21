@@ -1,6 +1,6 @@
 import { fetchApi } from "./client";
 
-export type Role = "read" | "review" | "publish";
+export type Role = "read" | "review" | "publish" | "approver";
 export interface Agent {
   id: string;
   name: string;

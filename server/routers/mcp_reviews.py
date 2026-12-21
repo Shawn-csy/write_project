@@ -102,7 +102,8 @@ def permissions(db: Session = Depends(get_db), owner_id: str = Depends(get_local
         "requiresApproval": isinstance(owner_id, MCPActor),
         "role": role,
         "canReview": role != "read",
-        "canPublish": role in ("publish", "admin"),
+        "canPublish": role in ("publish", "approver", "admin"),
+        "canDecideAgentApprovals": role in ("approver", "admin"),
     }
 
 
