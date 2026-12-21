@@ -4,9 +4,17 @@
 
 這是純後端程式，不使用 GPT 或其他 LLM。原設計每週一台北時間 10:00 由 macOS launchd 執行；Dev 服務與該排程已於 2026-11-11 暫停，目前不會定期掃描。詳見 [停用紀錄](dev-preview-pause-2026-11-11.md)。程式讀取公開來源、比對 Dev 資料庫中的已公開與待審作品，只產生新作候選報告，不建立投稿或發布作品。
 
-來源：被談聲聆與風橙實驗室的 CxC 公開目錄；風橙與雪白薄紗的官方 Portaly 頁；NEON VOICE 的官方 YouTube 動態。官網中的商品連結只作為比對線索，不抓取其目標網站內容。來源讀取失敗會列入報告並讓執行程序以非零狀態結束。
+來源包括被談聲聆及風橙實驗室的 CxC 公開目錄、風橙及雪白薄紗的官方 Portaly 頁、NEON VOICE 的 YouTube 動態，以及已知社團的 DLsite 目錄。DLsite 社團來源來自既有社團網站、已查核的匯入快照和程式內設定的官網對照。掃描使用繁中目錄、逐頁讀取已販售的 Voice／ASMR 項目，並以商品 ID 比對 Dev 已收錄及待審作品和既有匯入快照。已核對正式目錄的三筆作品保存在 `server/scripts/data/dlsite_audio_discovery_2026-12-21.json`，避免 Dev 目錄落後時重複通知。DLsite 目錄未提供日期時，報告保留空值。Portaly 的商品連結用於比對。來源讀取失敗會列入報告並讓執行程序以非零狀態結束。
 
 程式：`server/scripts/check_audio_work_releases.py`。執行腳本：`scripts/dev/run-audio-work-discovery-dev.sh`。本機排程設定在 `~/Library/LaunchAgents/com.shawnup.write-project-audio-discovery.plist`。狀態檔存於 Dev API 的 `/data/audio-discovery/state.json`，避免重複通知。報告存於 `~/Library/Logs/write-project-audio-discovery/latest.json`；有新候選或錯誤時，也會保留在 `history/` 並發出本機通知。
+
+Dev 資料庫啟動後，可從專案根目錄用工作區程式跑一次，只把報告印到終端：
+
+```sh
+docker compose -p write-project-dev-api-8891 -f docker-compose.dev-api-8891.yml \
+  run --no-deps --rm -T --volume "$PWD/server:/app:ro" dev-api-8891 \
+  python -B -m scripts.check_audio_work_releases
+```
 
 恢復本機 Dev 掃描時，使用這台 Mac 保存的 Compose 設定重建映像：
 

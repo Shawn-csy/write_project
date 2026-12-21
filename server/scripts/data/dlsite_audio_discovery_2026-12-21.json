@@ -1,0 +1,209 @@
+{
+  "checkedOn": "2026-12-21",
+  "items": [
+    {
+      "id": "RJ01778116",
+      "category": "bl",
+      "organizationId": "4bfb0297-5cf8-5e0b-b46b-d4df40b39296",
+      "organizationName": "親能補拙聲攻坊",
+      "makerId": "RG01006415",
+      "title": "【暗夜奔赴】那晚,我遍體鱗傷的求宿敵收留",
+      "releasedOn": "2026-12-01",
+      "language": "繁體中文",
+      "rating": "R18",
+      "accessType": "paid",
+      "summary": "黑道宿敵與硬漢刑警的短篇 BL 廣播劇，為現場合錄企劃的限制級重剪版，包含追加音聲與聲優訪談。",
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ01779000/RJ01778116_img_main.jpg",
+      "participants": [
+        {
+          "role": "scriptwriter",
+          "creditedAs": "獅子女屋",
+          "sourceRole": "編劇",
+          "personaId": "040e384f-0e97-5c11-ad74-265243564a3c",
+          "identityEvidence": "同一社團既有作品 RJ01593965 的正式來源署名及已確認身份。",
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        },
+        {
+          "role": "post_production",
+          "creditedAs": "獅子女屋",
+          "sourceRole": "後製",
+          "personaId": "040e384f-0e97-5c11-ad74-265243564a3c",
+          "identityEvidence": "商品頁將編劇、導演、後製署名為同一人；既有社團編劇身份。",
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        },
+        {
+          "role": "voice_actor",
+          "creditedAs": "劉襄",
+          "sourceRole": "聲優",
+          "personaId": null,
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        },
+        {
+          "role": "voice_actor",
+          "creditedAs": "莊汶錡",
+          "sourceRole": "聲優",
+          "personaId": "7aa74ec7-a771-5fb9-a2b2-bc3df3bcb831",
+          "identityEvidence": "同一社團 RJ01753083 正式商品已有經確認的聲優署名與身份。",
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        }
+      ],
+      "otherSourceCredits": [
+        {
+          "role": "direction",
+          "sourceRole": "導演",
+          "creditedAs": "獅子女屋",
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        },
+        {
+          "role": "production",
+          "sourceRole": "製作",
+          "creditedAs": "親能補拙聲攻坊",
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        },
+        {
+          "role": "on_site_assistance",
+          "sourceRole": "現場協行",
+          "creditedAs": "空空",
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        },
+        {
+          "role": "on_site_assistance",
+          "sourceRole": "現場協行",
+          "creditedAs": "以諾",
+          "sourceUrl": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html"
+        }
+      ],
+      "url": "https://www.dlsite.com/bl/work/=/product_id/RJ01778116.html",
+      "creatorUrl": "https://www.dlsite.com/bl/circle/profile/=/maker_id/RG01006415.html"
+    },
+    {
+      "id": "RJ01773600",
+      "category": "maniax",
+      "organizationId": "6b0b3a47-b8ce-59e6-96fa-88c4ece26f4a",
+      "organizationName": "【芽瑪】聲音陪伴",
+      "makerId": "RG01024116",
+      "title": "芽瑪SecretYamar_《布丁擬人三口味》",
+      "releasedOn": "2026-11-24",
+      "language": "繁體中文、簡體中文",
+      "rating": "R18",
+      "accessType": "paid",
+      "summary": "以花生、草莓奶酒與蘋果威士忌三種布丁擬人角色為主題的三篇情境音聲。商品頁標示部分使用 AI，三張情境參考圖為 AI 圖片。",
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ01774000/RJ01773600_img_main.jpg",
+      "participants": [
+        {
+          "role": "scriptwriter",
+          "creditedAs": "芽瑪",
+          "sourceRole": "編劇",
+          "personaId": "2c67052d-ce2b-50dc-b990-9c52b05d83c1",
+          "identityEvidence": "商品頁編劇、後製、配音署名均附同一官方 X 帳號，與既有個人頁一致。",
+          "website": "https://x.com/secretyamar",
+          "sourceUrl": "https://www.dlsite.com/maniax/work/=/product_id/RJ01773600.html"
+        },
+        {
+          "role": "post_production",
+          "creditedAs": "芽瑪",
+          "sourceRole": "後製",
+          "personaId": "2c67052d-ce2b-50dc-b990-9c52b05d83c1",
+          "identityEvidence": "商品頁編劇、後製、配音署名均附同一官方 X 帳號，與既有個人頁一致。",
+          "website": "https://x.com/secretyamar",
+          "sourceUrl": "https://www.dlsite.com/maniax/work/=/product_id/RJ01773600.html"
+        },
+        {
+          "role": "voice_actor",
+          "creditedAs": "芽瑪",
+          "sourceRole": "配音",
+          "personaId": "2c67052d-ce2b-50dc-b990-9c52b05d83c1",
+          "identityEvidence": "商品頁編劇、後製、配音署名均附同一官方 X 帳號，與既有個人頁一致。",
+          "website": "https://x.com/secretyamar",
+          "sourceUrl": "https://www.dlsite.com/maniax/work/=/product_id/RJ01773600.html"
+        }
+      ],
+      "otherSourceCredits": [
+        {
+          "role": "music",
+          "sourceRole": "背景音樂素材",
+          "creditedAs": "MusMus",
+          "website": "https://musmus.main.jp",
+          "sourceUrl": "https://www.dlsite.com/maniax/work/=/product_id/RJ01773600.html"
+        }
+      ],
+      "url": "https://www.dlsite.com/maniax/work/=/product_id/RJ01773600.html",
+      "creatorUrl": "https://www.dlsite.com/maniax/circle/profile/=/maker_id/RG01024116.html"
+    },
+    {
+      "id": "RJ01753389",
+      "category": "girls",
+      "organizationId": "c089d422-41d7-5ccc-9cc0-f95b58ff5112",
+      "organizationName": "繁星祭話",
+      "makerId": "RG01023757",
+      "title": "【繁體中文版】【KU100】穿越後成為了調戲良家弟弟的惡霸領主 - 你一定要盯著看嗎...可惡...被領主大人盯著...被姐姐盯著...為什麼這麼硬......",
+      "releasedOn": "2026-11-22",
+      "language": "繁體中文",
+      "rating": "R18",
+      "accessType": "paid",
+      "summary": "女主角轉生為異世界的新任領主，與義弟兼輔佐官希瑞爾因責任、相處與感情展開故事。乙女向 KU100 音聲，另有同作品簡體中文版本。",
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ01754000/RJ01753389_img_main.jpg",
+      "alternateProductIds": [
+        "RJ01773520"
+      ],
+      "participants": [
+        {
+          "role": "scriptwriter",
+          "creditedAs": "方所長",
+          "sourceRole": "腳本",
+          "personaId": "d4ae9e17-931e-55fb-977d-4a26a7d43acc",
+          "identityEvidence": "同一社團 RJ01695726 已確認的劇本署名；本作出品亦為男色研究所。",
+          "sourceUrl": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html"
+        },
+        {
+          "role": "voice_actor",
+          "creditedAs": "一介",
+          "sourceRole": "CV",
+          "personaId": "685023a5-2955-45d3-b078-2b997be9530c",
+          "identityEvidence": "商品頁 STAFF 所附 YouTube 與既有身份網址一致。",
+          "website": "https://www.youtube.com/@voice_1J",
+          "sourceUrl": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html"
+        },
+        {
+          "role": "post_production",
+          "creditedAs": "一介",
+          "sourceRole": "音效總監",
+          "personaId": "685023a5-2955-45d3-b078-2b997be9530c",
+          "identityEvidence": "商品頁 STAFF 所附 YouTube 與既有身份網址一致。",
+          "website": "https://www.youtube.com/@voice_1J",
+          "sourceUrl": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html"
+        },
+        {
+          "role": "cover_art",
+          "creditedAs": "ᴛʜʀᴇᴇ sᴛ⚉ɴᴇ/三石",
+          "sourceRole": "封面繪師",
+          "personaId": null,
+          "website": "https://www.instagram.com/three_stonesl/",
+          "sourceUrl": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html"
+        }
+      ],
+      "otherSourceCredits": [
+        {
+          "role": "original_author",
+          "sourceRole": "原著",
+          "creditedAs": "起司塔",
+          "sourceUrl": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html"
+        },
+        {
+          "role": "production",
+          "sourceRole": "出品",
+          "creditedAs": "男色研究所",
+          "sourceUrl": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html"
+        },
+        {
+          "role": "publisher",
+          "sourceRole": "發行",
+          "creditedAs": "DLsite女性向繁中(社團名義:繁星祭話)",
+          "sourceUrl": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html"
+        }
+      ],
+      "url": "https://www.dlsite.com/girls/work/=/product_id/RJ01753389.html",
+      "creatorUrl": "https://www.dlsite.com/girls/circle/profile/=/maker_id/RG01023757.html"
+    }
+  ]
+}
