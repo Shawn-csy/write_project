@@ -198,6 +198,25 @@ class SiteReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "overlap"):
             site.retired_triplet_present("old-edge", "live-api", "old-public", {"live-api"})
 
+    def test_retirement_skips_partial_ancestor_but_stops_verified_older_services(self):
+        current = {"tag": "live", "previous_api": "prior-api", "previous_public": "prior-public"}
+        old = [("partial-edge", "partial-api", None), ("older-edge", "older-api", "older-public")]
+        failure = site.PartialRetiredRelease("retired service container is partially missing: partial-edge")
+        with patch.object(site, "ingress", return_value={"Name": "/live-edge"}), \
+             patch.object(site, "release_states_by_edge", return_value={"live-edge": current}), \
+             patch.object(site, "mount", return_value=Path("/unused")), \
+             patch.object(Path, "read_text", return_value="fixture"), \
+             patch.object(site, "upstreams", return_value=("live-api", "live-public")), \
+             patch.object(site, "names", return_value={"api": "live-api", "public": "live-public"}), \
+             patch.object(site, "service_roles", return_value=("api", "public")), \
+             patch.object(site, "retired_ancestor_services", return_value=old), \
+             patch.object(site, "retired_triplet_present", side_effect=[failure, True]), \
+             patch.object(site, "running", return_value=True), patch.object(site, "docker") as docker:
+            docker.return_value.stdout = ""
+            site.retire_ancestors()
+        stops = [call.args for call in docker.call_args_list if call.args[0] == "stop"]
+        self.assertEqual(stops, [("stop", "-t", "10", "older-public"), ("stop", "-t", "10", "older-api")])
+
     def test_rollback_restarts_retired_previous_services_before_switching(self):
         target = {"edge": "live-edge", "old-check": "preview-edge"}
         state = {
