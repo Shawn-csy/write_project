@@ -84,6 +84,154 @@ def mount(item, destination):
     return Path(matches[0]["Source"])
 
 
+GATEWAY = "write_project-nginx-1"
+
+
+def compose_service(name, image, memory, volumes, *, aliases=(), ports=(), env=None):
+    """Start only the requested service. No orphan deletion, dependency or DB reconciliation."""
+    service = {
+        "container_name": name, "image": image, "mem_limit": memory, "restart": "unless-stopped",
+        "networks": {"default": {"aliases": list(aliases)}},
+        "volumes": [{"type": "bind", "source": str(src), "target": dest, "read_only": ro,
+                     "bind": {"create_host_path": False}} for src, dest, ro in volumes],
+        "ports": [{"target": 80, "host_ip": ip, "protocol": "tcp",
+                   **({"published": str(number)} if number else {})} for ip, number in ports],
+        "environment": env or {},
+    }
+    key = "nginx" if name == GATEWAY else name.removeprefix("wp-site-").removeprefix("write_project-")
+    spec = {"services": {key: service}, "networks": {"default": {"external": True, "name": NETWORK}}}
+    # No secrets on disk or argv. Escape Compose interpolation, including literal dollar signs.
+    result = subprocess.run(["docker", "compose", "--env-file", "/dev/null", "-p", "write_project",
+                             "-f", "-", "up", "-d", "--no-deps", "--no-recreate", "--pull", "never", key],
+                            input=json.dumps(spec).replace("$", "$$"), text=True, capture_output=True,
+                            env={**os.environ, "COMPOSE_REMOVE_ORPHANS": "false", "COMPOSE_IGNORE_ORPHANS": "true"})
+    if result.returncode:
+        raise RuntimeError(f"Compose failed for {name}: {result.stderr[-600:]}")
+
+
+def start_api(tag, item, artifact):
+    env = dict(entry.split("=", 1) for entry in item["Config"]["Env"])
+    for key in ("NEXTJS_REVALIDATE_URL", "REVALIDATE_SECRET"):
+        env.pop(key, None)
+    env.update(DB_AUTO_CREATE_TABLES="0", DB_RUN_LEGACY_MIGRATIONS="0", TRUSTED_PROXY_HOSTNAME=GATEWAY)
+    volumes = [(mount(item, "/data"), "/data", False), (mount(item, "/secrets"), "/secrets", True),
+               (artifact, "/app/dist", True)]
+    for args in (publication_mount_args(), demo_approval_mount_args()):
+        for flag, value in zip(args[::2], args[1::2]):
+            if flag == "-e":
+                key, val = value.split("=", 1)
+                env[key] = val
+            else:
+                src, dest, *mode = value.split(":")
+                volumes.append((src, dest, mode == ["ro"]))
+    name = names(tag)["api"]
+    compose_service(name, f"write_project-backend:{tag}", "768m", volumes, env=env)
+    actual = inspect(name)
+    copied = dict(entry.split("=", 1) for entry in actual["Config"]["Env"])
+    if any(copied.get(k) != v for k, v in env.items()):
+        raise RuntimeError("Compose changed API environment values")
+
+
+def gateway_paths():
+    return CONTROL_ROOT / ".gateway", CONTROL_ROOT / ".static"
+
+
+def render_gateway(tag):
+    artifact, target = release(tag)
+    source = (config_path(artifact) / "default.conf").read_text()
+    if upstreams(source) != (target["api"], None) or source.count("root /usr/share/nginx/html;") != 1:
+        raise RuntimeError("unexpected release config")
+    source = source.replace("root /usr/share/nginx/html;", f"root /srv/site/{tag};")
+    if "location = /healthz {" not in source:
+        raise RuntimeError("missing health endpoint")
+    return source.replace("location = /healthz {", f"location = /healthz {{\n    add_header X-Site-Release {tag} always;")
+
+
+def stage_static(tag):
+    artifact, _ = release(tag)
+    digest = read_state(artifact)["candidate_digest"]
+    if snapshot_digest(artifact) != digest:
+        raise RuntimeError("static artifact digest mismatch")
+    dest = gateway_paths()[1] / tag
+    if not dest.exists():
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+            copy = Path(tmp) / "static"
+            shutil.copytree(artifact, copy, symlinks=True)
+            copy.rename(dest)
+    if snapshot_digest(dest) != digest:
+        raise RuntimeError("gateway static digest mismatch")
+
+
+def active_tag(base=ORIGIN):
+    with HTTP.open(base + "/healthz", timeout=3) as response:
+        tag = response.headers.get("X-Site-Release", "")
+    release(tag)
+    return tag
+
+
+def write_gateway(text):
+    directory, _ = gateway_paths()
+    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as handle:
+        handle.write(text)
+    os.replace(handle.name, directory / "default.conf")
+
+
+def start_gateway(name, number):
+    config, static = gateway_paths()
+    compose_service(name, "nginx:1.31.9-alpine", "128m",
+                    [(config, "/etc/nginx/conf.d", True), (static, "/srv/site", True)],
+                    ports=[("127.0.0.1", number), ("::1", number)])
+
+
+def reload_gateway(tag, name=GATEWAY):
+    write_gateway(render_gateway(tag))
+    docker("exec", name, "nginx", "-t")
+    docker("exec", name, "nginx", "-s", "reload")
+    base = f"http://127.0.0.1:{port(name, '127.0.0.1')}"
+    for _ in range(60):
+        if active_tag(base) == tag:
+            return
+        time.sleep(.1)
+    raise RuntimeError("nginx did not load release")
+
+
+def switch_gateway(old, new, name=GATEWAY):
+    verify_api_owner(new, names(new)["api"], {names(old)["api"]})
+    stage_static(old)
+    stage_static(new)
+    wait_service(names(new)["api"], "api")
+    base = f"http://127.0.0.1:{port(name, '127.0.0.1')}"
+    if active_tag(base) != old:
+        raise RuntimeError("live release changed before reload")
+    try:
+        reload_gateway(new, name)
+        probe_candidate(name, read_state(RELEASE_ROOT / new))
+    except BaseException:
+        reload_gateway(old, name)
+        probe_candidate(name, read_state(RELEASE_ROOT / old))
+        raise
+
+
+def logical_ingress(item):
+    # Keep the release-specific identity consumed by deploy and content journals.
+    if item["Name"] != "/" + GATEWAY:
+        return item
+    tag = active_tag()
+    config, static = gateway_paths()
+    if (mount(item, "/etc/nginx/conf.d") != config or mount(item, "/srv/site") != static
+            or (config / "default.conf").read_text() != render_gateway(tag)):
+        raise RuntimeError("live gateway mounts/config disagree with health probe")
+    return {**item, "Name": "/" + names(tag)["edge"], "gateway": GATEWAY, "tag": tag}
+
+
+def ingress_paths(item):
+    if item.get("gateway"):
+        artifact = RELEASE_ROOT / item["tag"]
+        return artifact, config_path(artifact)
+    return mount(item, "/usr/share/nginx/html"), mount(item, "/etc/nginx/conf.d")
+
+
 def ingress():
     names = docker("ps", "--filter", "publish=1090", "--format", "{{.Names}}").stdout.splitlines()
     matches = []
@@ -95,7 +243,7 @@ def ingress():
             matches.append(item)
     if len(matches) != 1:
         raise RuntimeError(f"expected one dual-loopback site ingress on 1090; found {len(matches)}")
-    return matches[0]
+    return logical_ingress(matches[0])
 
 
 def upstreams(config):
@@ -174,13 +322,11 @@ def stop_remove(name):
 
 
 def edge(name, config, static, alias, fixed=False):
-    publish = ("127.0.0.1:1090:80", "[::1]:1090:80") if fixed else ("127.0.0.1::80", "[::1]::80")
+    number = 1090 if fixed else None
     for attempt in range(3 if not fixed else 1):
-        docker("run", "-d", "--name", name, "--restart", "unless-stopped", "--memory", "128m",
-               "--network", NETWORK, "--network-alias", alias,
-               "-p", publish[0], "-p", publish[1],
-               "-v", f"{static}:/usr/share/nginx/html:ro",
-               "-v", f"{config}:/etc/nginx/conf.d:ro", "nginx:1.31.9-alpine")
+        compose_service(name, "nginx:1.31.9-alpine", "128m",
+                        [(static, "/usr/share/nginx/html", True), (config, "/etc/nginx/conf.d", True)],
+                        aliases=[alias], ports=[("127.0.0.1", number), ("::1", number)])
         if fixed:
             return
         for _ in range(5):
@@ -196,9 +342,21 @@ def edge(name, config, static, alias, fixed=False):
     raise RuntimeError(f"{name} did not expose a healthy dual-loopback preview after {attempt + 1} attempts")
 
 
+def slot_api(tag, slot):
+    if slot not in ("blue", "green"):
+        raise RuntimeError("invalid API slot")
+    return f"write_project-api-{slot}-{tag}"
+
+
 def names(tag):
     prefix = f"wp-site-{tag}"
-    return {role: f"{prefix}-{role}" for role in ("api", "public", "edge", "check", "old-check")}
+    result = {role: f"{prefix}-{role}" for role in ("api", "public", "edge", "check", "old-check")}
+    manifest = CONTROL_ROOT / tag / "release.json"
+    if manifest.is_file():
+        slot = json.loads(manifest.read_text()).get("slot")
+        if slot:
+            result["api"] = slot_api(tag, slot)
+    return result
 
 
 def release(tag):
@@ -272,9 +430,12 @@ def probe_candidate(name, state):
 def prepare(tag):
     artifact, target = release(tag)
     old_edge = ingress()
+    if not old_edge.get("gateway"):
+        raise RuntimeError("migrate the production ingress to Compose before deploying")
+    slot = "green" if read_state(RELEASE_ROOT / old_edge["tag"])["slot"] == "blue" else "blue"
+    target["api"] = slot_api(tag, slot)
     old_name = old_edge["Name"].lstrip("/")
-    old_static = mount(old_edge, "/usr/share/nginx/html")
-    old_config = mount(old_edge, "/etc/nginx/conf.d")
+    old_static, old_config = ingress_paths(old_edge)
     old_config_text = (old_config / "default.conf").read_text()
     source_config = (ROOT / "deploy" / "nginx" / "default.conf").read_text()
     old_api, old_public = upstreams(old_config_text)
@@ -306,7 +467,7 @@ def prepare(tag):
             raise RuntimeError("candidate static copy differs from source")
         new_config.mkdir(parents=True)
         (new_config / "default.conf").write_text(config_for(source_config, target["api"]))
-        metadata = {"version": 2, "tag": tag, "previous_edge": old_name, "previous_edge_id": old_edge["Id"],
+        metadata = {"version": 2, "tag": tag, "slot": slot, "previous_edge": old_name, "previous_edge_id": old_edge["Id"],
                     "previous_static": str(old_static), "previous_config": str(old_config),
                     "previous_api": old_api, "previous_public": old_public, "baseline": baseline,
                     "candidate_digest": source_digest, "previous_digest": previous_digest}
@@ -317,43 +478,14 @@ def prepare(tag):
         raise
     started = []
     try:
-        env_files = []
-        try:
-            for item in (api_item,):
-                with tempfile.NamedTemporaryFile(mode="w", prefix="wp-site-env-", delete=False) as handle:
-                    # Docker keeps every -e given at creation; copying the list
-                    # verbatim made it grow with each release. Keep the last value.
-                    env = {}
-                    for entry in item["Config"]["Env"]:
-                        if "\n" in entry or "\r" in entry:
-                            raise RuntimeError("multiline environment variable cannot be copied")
-                        key, _, value = entry.partition("=")
-                        env.pop(key, None)
-                        env[key] = value
-                    for key in ("NEXTJS_REVALIDATE_URL", "REVALIDATE_SECRET"):
-                        env.pop(key, None)
-                    for key, value in env.items():
-                        handle.write(f"{key}={value}\n")
-                    env_files.append(handle.name)
-            data_mount = mount(api_item, "/data")
-            secrets_mount = mount(api_item, "/secrets")
-            docker("run", "-d", "--name", target["api"], "--restart", "unless-stopped", "--memory", "768m",
-                   "--network", NETWORK, "--network-alias", target["api"], "--env-file", env_files[0],
-                   "-e", "DB_AUTO_CREATE_TABLES=0", "-e", "DB_RUN_LEGACY_MIGRATIONS=0",
-                   "-e", f"TRUSTED_PROXY_HOSTNAME={target['edge']}",
-                   "-v", f"{data_mount}:/data", "-v", f"{secrets_mount}:/secrets:ro",
-                   *publication_mount_args(), *demo_approval_mount_args(),
-                   "-v", f"{artifact}:/app/dist:ro", f"write_project-backend:{tag}")
-            started.append(target["api"])
-        finally:
-            for path in env_files:
-                Path(path).unlink(missing_ok=True)
+        started.append(target["api"])
+        start_api(tag, api_item, artifact)
         for role in ("api",):
             wait_service(target[role], role)
-        edge(target["check"], new_config, artifact, target["edge"])
         started.append(target["check"])
-        edge(target["old-check"], old_config, old_static, old_name)
+        edge(target["check"], new_config, artifact, target["edge"])
         started.append(target["old-check"])
+        edge(target["old-check"], old_config, old_static, old_name)
         probe_candidate(target["check"], metadata)
         probe(target["old-check"], baseline)
     except BaseException:
@@ -440,6 +572,16 @@ def retired_triplet_present(edge_name, api, public, protected):
     return True
 
 
+def verify_api_owner(tag, api, protected):
+    if not tag or api in protected or release(tag)[1]["api"] != api:
+        raise RuntimeError("invalid retired API identity")
+    item = inspect(api)
+    if (item["Config"]["Image"] != f"write_project-backend:{tag}" or
+            mount(item, "/app/dist") != RELEASE_ROOT / tag or
+            item["HostConfig"]["NetworkMode"] != NETWORK or item["HostConfig"]["PortBindings"]):
+        raise RuntimeError("retired API ownership mismatch")
+
+
 def retire_ancestors(dry_run=False):
     live = ingress()
     live_name = live["Name"].lstrip("/")
@@ -447,7 +589,7 @@ def retire_ancestors(dry_run=False):
     current = states.get(live_name)
     if not current:
         raise RuntimeError("live release has no metadata")
-    live_config = mount(live, "/etc/nginx/conf.d")
+    live_config = ingress_paths(live)[1]
     live_services = upstreams((live_config / "default.conf").read_text())
     expected = names(current["tag"])
     if live_services != (expected["api"], expected["public"] if "public" in service_roles(current) else None):
@@ -466,7 +608,10 @@ def retire_ancestors(dry_run=False):
     present = []
     for edge_name, api, public in retired:
         try:
-            if retired_triplet_present(edge_name, api, public, protected):
+            if live.get("gateway") and not inspect(edge_name) and not public and inspect(api):
+                verify_api_owner(tag_of_edge(edge_name), api, protected)
+                present.append((edge_name, api, public))
+            elif retired_triplet_present(edge_name, api, public, protected):
                 present.append((edge_name, api, public))
         except PartialRetiredRelease as error:
             print(f"Skipping {edge_name}: {error}; manual review required.", file=sys.stderr)
@@ -483,7 +628,7 @@ def retire_ancestors(dry_run=False):
 def activate(tag):
     artifact, target, state = state_and_names(tag)
     current = ingress()
-    if current["Id"] != state["previous_edge_id"]:
+    if current["Id"] != state["previous_edge_id"] or current["Name"].lstrip("/") != state["previous_edge"]:
         raise RuntimeError("ingress changed after prepare; prepare a fresh release")
     if snapshot_digest(artifact) != state["candidate_digest"]:
         raise RuntimeError("candidate static files changed after prepare")
@@ -493,19 +638,9 @@ def activate(tag):
         raise RuntimeError("prepared containers are not all running")
     probe_candidate(target["check"], state)
     probe(target["old-check"], state["baseline"])
-    switched = False
-    try:
-        switched = True
-        docker("stop", "-t", "10", state["previous_edge"])
-        edge(target["edge"], config_path(artifact), artifact, target["edge"], fixed=True)
-        probe_candidate(target["edge"], state)
-    except BaseException:
-        if switched:
-            stop_remove(target["edge"])
-            if not running(state["previous_edge"]):
-                docker("start", state["previous_edge"])
-            probe(state["previous_edge"], state["baseline"])
-        raise
+    if not current.get("gateway"):
+        raise RuntimeError("Compose gateway required")
+    switch_gateway(current["tag"], tag)
     for role in ("check", "old-check"):
         try:
             stop_remove(target[role])
@@ -516,8 +651,15 @@ def activate(tag):
 
 def rollback(tag):
     _, target, state = state_and_names(tag)
-    if ingress()["Name"].lstrip("/") != target["edge"]:
+    live = ingress()
+    if live["Name"].lstrip("/") != target["edge"]:
         raise RuntimeError("this release is not the live ingress")
+    if live.get("gateway"):
+        prior = tag_of_edge(state["previous_edge"])
+        if not prior or state["previous_api"] != names(prior)["api"]:
+            raise RuntimeError("rollback metadata mismatch")
+        switch_gateway(tag, prior)
+        return
     previous = inspect(state["previous_edge"])
     if not previous or previous["Id"] != state["previous_edge_id"] or previous["State"]["Running"]:
         raise RuntimeError("previous ingress is missing or not stopped")
@@ -564,8 +706,9 @@ def rollback(tag):
 
 def stop_prepared(tag):
     _, target, _ = state_and_names(tag)
-    if running(target["edge"]):
-        raise RuntimeError("cannot stop a live release")
+    live = ingress()["Name"].lstrip("/")
+    if target["edge"] in (live, release_states_by_edge()[live]["previous_edge"]):
+        raise RuntimeError("cannot stop live or rollback services")
     for role in ("edge", "check", "old-check", "public", "api"):
         stop_remove(target[role])
     print(f"Stopped prepared containers for {tag}; immutable artifact remains.")
@@ -588,6 +731,9 @@ def known_release_tags():
         if root.is_dir():
             tags.update(path.name for path in root.iterdir() if path.is_dir() and not path.name.startswith("."))
     for line in docker("ps", "-a", "--format", "{{.Names}}").stdout.splitlines():
+        match = re.fullmatch(r"write_project-api-(?:blue|green)-(.+)", line)
+        if match:
+            tags.add(match[1])
         for role in ROLES:
             if line.startswith("wp-site-") and line.endswith(f"-{role}"):
                 tags.add(line[len("wp-site-"):-len(role) - 1])
@@ -622,7 +768,7 @@ def prune(dry_run=False):
             continue
         images = [f"{repository}:{tag}" for repository in IMAGE_REPOSITORIES
                   if docker("image", "inspect", f"{repository}:{tag}", check=False).returncode == 0]
-        paths = [path for path in (RELEASE_ROOT / tag, CONTROL_ROOT / tag, ROOT / "dist" / "releases" / tag) if path.exists()]
+        paths = [path for path in (RELEASE_ROOT / tag, CONTROL_ROOT / tag, gateway_paths()[1] / tag, ROOT / "dist" / "releases" / tag) if path.exists()]
         print(f"{'Would remove' if dry_run else 'Removing'} {tag}: "
               f"{len(containers)} container(s), {', '.join(images) or 'no images'}, {len(paths)} director(ies)")
         if dry_run:
@@ -661,21 +807,23 @@ def main():
         parser.error("--dry-run is only available with retire-ancestors and prune")
     if args.action == "status":
         item = ingress()
-        print(f"Live ingress: {item['Name'].lstrip('/')} ({item['Id'][:12]})")
-        print(f"Static: {mount(item, '/usr/share/nginx/html')}")
-        print(f"Config: {mount(item, '/etc/nginx/conf.d')}")
+        print(f"Live ingress: {item.get('gateway') or item['Name'].lstrip('/')} ({item['Id'][:12]})")
+        if item.get("gateway"):
+            print(f"Release: {item['tag']} / {names(item['tag'])['api']}")
+        print(f"Static: {ingress_paths(item)[0]}")
+        print(f"Config: {ingress_paths(item)[1]}")
         return
     if args.action == "current-ingress":
         item = ingress()
-        api, public = upstreams(mount(item, "/etc/nginx/conf.d").joinpath("default.conf").read_text())
+        api, public = upstreams(ingress_paths(item)[1].joinpath("default.conf").read_text())
         print(json.dumps({"edge": item["Name"].lstrip("/"), "id": item["Id"],
                           "api": api, "public": public,
-                          "static": str(mount(item, "/usr/share/nginx/html").resolve())}))
+                          "static": str(ingress_paths(item)[0].resolve())}))
         return
     if args.action == "current-api":
         # The API container behind the live ingress, for jobs that must reuse its image and settings.
         item = ingress()
-        api, _public = upstreams(mount(item, "/etc/nginx/conf.d").joinpath("default.conf").read_text())
+        api, _public = upstreams(ingress_paths(item)[1].joinpath("default.conf").read_text())
         print(api)
         return
     if args.action not in ("retire-ancestors", "prune") and not args.tag:

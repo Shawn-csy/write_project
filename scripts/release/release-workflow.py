@@ -145,7 +145,8 @@ class Workflow:
         self.commands = commands or Commands()
 
     def matches(self, live, tag):
-        return (live.get('edge') == f'wp-site-{tag}-edge' and live.get('api') == f'wp-site-{tag}-api'
+        return (live.get('edge') == f'wp-site-{tag}-edge' and live.get('api') in (
+                    f'wp-site-{tag}-api', f'write_project-api-blue-{tag}', f'write_project-api-green-{tag}')
                 and live.get('public') in (None, f'wp-site-{tag}-public') and live.get('static') == str(self.root / tag))
 
     def require_live(self, journal):

@@ -267,16 +267,20 @@ class CommandBoundaryTests(unittest.TestCase):
             for name in ('python3', 'docker'):
                 tool = stub / name
                 tool.write_text('#!/bin/bash\nprintf "%s\\n" "$0 $*" >> "$TEST_RELEASE_LOG"\n')
+                if name == 'python3':
+                    with tool.open('a') as handle:
+                        handle.write(f'if [ "$2" = current-api ]; then echo write_project-api-blue-{TAG}; fi\n')
                 tool.chmod(0o755)
             env = {**os.environ, 'PATH': str(stub) + os.pathsep + os.environ['PATH'], 'TEST_RELEASE_LOG': str(log)}
             for action in ('all', 'resume', 'status', 'cutover', 'converge'):
                 subprocess.run(['bash', str(release.ROOT / 'scripts/release/release.sh'), action, TAG], env=env, check=True, capture_output=True)
             calls = log.read_text().splitlines()
-            self.assertEqual(len(calls), 5)
+            self.assertEqual(len(calls), 6)
             for line, action in zip(calls[:3], ('all', 'resume', 'status')):
                 self.assertIn(f'scripts/release/release-workflow.py {action} {TAG}', line)
             self.assertIn(f'scripts/release/site-release.py activate --tag {TAG}', calls[3])
-            self.assertIn(f'exec wp-site-{TAG}-api python -m services.identity_convergence', calls[4])
+            self.assertIn('site-release.py current-api', calls[4])
+            self.assertIn(f'exec write_project-api-blue-{TAG} python -m services.identity_convergence', calls[5])
 
     def test_commands_construct_actual_bounded_guard_and_ingress_requests(self):
         commands = release.Commands()

@@ -4,7 +4,7 @@
 #   scripts/release/release.sh build    <tag>   images + studio static build from a green, pushed main
 #   scripts/release/release.sh schema   [--apply]   show (or apply, with rehearsal + backup) schema gaps
 #   scripts/release/release.sh prepare  <tag>   candidate beside the live site; no traffic moves
-#   scripts/release/release.sh activate <tag>   hand over port 1090, then run post-switch data jobs
+#   scripts/release/release.sh activate <tag>   reload the stable ingress, then run post-switch data jobs
 #   scripts/release/release.sh pages            build and upload the Cloudflare Pages front end
 #   scripts/release/release.sh verify           smoke-check the public domains
 #   scripts/release/release.sh all <tag> [--apply-schema]   every step above, in order
@@ -92,7 +92,13 @@ cmd_converge() {
   local tag="$1"; require_tag "$tag"
   # Data jobs that must not run while the previous release still serves traffic.
   log "identity convergence on the live API"
-  docker exec "wp-site-${tag}-api" python -m services.identity_convergence
+  local api
+  api="$(python3 scripts/release/site-release.py current-api)"
+  case "$api" in
+    "write_project-api-blue-$tag"|"write_project-api-green-$tag"|"wp-site-$tag-api") ;;
+    *) die "live API does not match $tag" ;;
+  esac
+  docker exec "$api" python -m services.identity_convergence
 }
 
 cmd_pages_build() {

@@ -6,6 +6,15 @@
 
 2026-11-16 正式驗收：[程式發布 run](https://github.com/Shawn-csy/write_project/actions/runs/43798799241)、[內容刷新 run](https://github.com/Shawn-csy/write_project/actions/runs/43799579143)。
 
+## 正式環境的 Compose 服務
+
+正式環境沿用 `write_project` 專案和 `write_project_default` 網路。部署控制器以標準輸入傳入單一服務的 Compose 設定，只啟動該服務。環境變數不寫入部署檔。不要對整個專案執行 down 或 --remove-orphans，以免連 PostgreSQL 和回滾版本一起移除。
+
+- `write_project-nginx-1` 固定監聽兩個 loopback 位址的 1090。只掛載設定和靜態檔副本。部署先測候選，再以 nginx -t 驗證、reload 切換。健康檢查標頭 X-Site-Release 確認實際版本，失敗就載回舊設定。
+- `write_project-api-{blue,green}-<tag>` 交替提供 API。版本標籤讓候選可以與線上、回滾版本並存。驗證完成後保留兩代。預覽容器只在準備期間使用。
+- 用 `python3 scripts/release/site-release.py status` 查實體入口與版本。日誌中的 `wp-site-<tag>-edge` 是版本識別碼。使用 `current-api` 取得真正的 API 容器名稱。回滾使用 `rollback --tag <線上版本>`。
+- 首次轉換需要先建好固定入口和兩代 API，再啟用這版部署程式。舊版入口仍占用 1090 時，prepare 會停止。
+
 ## 流程
 
 main 有新的 push，而且這個 commit 觸發的 CI workflow（`Public read and security contracts`、`Submission workflows`）**全部完成且通過**時，`.github/workflows/deploy.yml` 會在正式機器上的自架 runner 執行：
@@ -15,7 +24,7 @@ scripts/release/release.sh auto
   build     建 API 映像與工作室靜態檔（tag：auto-<commit 前 7 碼>）
   schema    有缺口就自動套用：先在正式資料副本排練讀寫、完整備份，再遷移
   prepare   候選 API／入口在現行網站旁啟動，驗證工作室、API、媒體路由、公開站轉址、IPv4／IPv6 與讀寫限流
-  activate  交接 1090（先寫入 activation-intent）
+  activate  在固定的 1090 入口平滑重載 Nginx（先寫入 activation-intent）
   converge  在新 API 執行身份收斂，成功後才進入 Pages
   pages     建置並上傳 Cloudflare Pages
   verify    正式網域煙霧測試

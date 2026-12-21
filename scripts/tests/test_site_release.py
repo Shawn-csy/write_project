@@ -14,6 +14,48 @@ spec.loader.exec_module(site)
 
 
 class SiteReleaseTests(unittest.TestCase):
+    def test_compose_start_has_no_db_or_orphan_reconciliation(self):
+        with patch.object(site.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+            site.compose_service("write_project-api-blue-test", "write_project-backend:test",
+                                 "768m", [], env={"A": "$value"})
+        args = run.call_args.args[0]
+        self.assertEqual(args[args.index("-p")+1], "write_project")
+        self.assertIn("--no-deps", args)
+        self.assertIn("--no-recreate", args)
+        self.assertNotIn("--remove-orphans", args)
+        self.assertEqual(run.call_args.kwargs["env"]["COMPOSE_REMOVE_ORPHANS"], "false")
+        spec = site.json.loads(run.call_args.kwargs["input"])
+        self.assertEqual(list(spec["services"]), ["api-blue-test"])
+        self.assertEqual(spec["services"]["api-blue-test"]["environment"]["A"], "$$value")
+        self.assertEqual(spec["services"]["api-blue-test"]["ports"], [])
+        self.assertTrue(spec["networks"]["default"]["external"])
+
+    def test_gateway_recovers_after_failed_candidate_probe(self):
+        with patch.object(site, "verify_api_owner"), patch.object(site, "stage_static"), \
+             patch.object(site, "wait_service"), patch.object(site, "port", return_value=1090), \
+             patch.object(site, "active_tag", return_value="blue"), patch.object(site, "read_state"), \
+             patch.object(site, "probe_candidate", side_effect=[RuntimeError("probe failure"), None]), \
+             patch.object(site, "reload_gateway") as reload:
+            with self.assertRaisesRegex(RuntimeError, "probe failure"):
+                site.switch_gateway("blue", "green")
+            self.assertEqual([call.args for call in reload.call_args_list],
+                             [("green", site.GATEWAY), ("blue", site.GATEWAY)])
+
+    def test_render_limits_static_root_to_release_and_preserves_health_status(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(site, "CONTROL_ROOT", Path(tmp)):
+            directory = Path(tmp) / "demo"
+            (directory / "nginx").mkdir(parents=True)
+            (directory / "release.json").write_text('{"slot":"green"}')
+            template = (site.ROOT / "deploy/nginx/default.conf").read_text()
+            config = site.config_for(template, site.names("demo")["api"])
+            (directory / "nginx/default.conf").write_text(config)
+            result = site.render_gateway("demo")
+            self.assertIn("root /srv/site/demo;", result)
+            self.assertEqual(result.count("X-Site-Release demo always;"), 2)
+            self.assertEqual(site.upstreams(result), ("write_project-api-green-demo", None))
+            with self.assertRaises(RuntimeError):
+                site.render_gateway("../demo")
+
     def test_publication_mount_is_narrow_readonly_and_preserves_evidence(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(site, "RELEASE_ROOT", Path(directory)):
             args = site.publication_mount_args()
@@ -153,7 +195,7 @@ class SiteReleaseTests(unittest.TestCase):
                 raise TimeoutError("preview IPv4 port did not accept connections")
             return 200
 
-        with patch.object(site, "docker") as docker, \
+        with patch.object(site, "compose_service") as docker, \
              patch.object(site, "port", return_value=33001), \
              patch.object(site, "code", side_effect=fake_code), \
              patch.object(site, "stop_remove") as stop_remove, \
@@ -165,7 +207,7 @@ class SiteReleaseTests(unittest.TestCase):
         self.assertEqual(health_checks[-2:], ["http://127.0.0.1:33001", "http://[::1]:33001"])
 
     def test_fixed_ingress_is_never_retried_before_activation_probe(self):
-        with patch.object(site, "docker") as docker, patch.object(site, "port") as port:
+        with patch.object(site, "compose_service") as docker, patch.object(site, "port") as port:
             site.edge("live", Path("/config"), Path("/static"), "live-alias", fixed=True)
         docker.assert_called_once()
         port.assert_not_called()
