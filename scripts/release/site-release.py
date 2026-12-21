@@ -419,6 +419,10 @@ def wait_service(name, role):
     raise RuntimeError(f"{name} did not become ready")
 
 
+class PartialRetiredRelease(RuntimeError):
+    """A stale release was already only partially removed; never guess its identity."""
+
+
 def retired_triplet_present(edge_name, api, public, protected):
     if {name for name in (api, public) if name} & protected:
         raise RuntimeError(f"retired services overlap the live rollback pair: {edge_name}")
@@ -426,7 +430,7 @@ def retired_triplet_present(edge_name, api, public, protected):
     if not any(items):
         return False  # An earlier cleanup already removed this whole generation.
     if not all(items):
-        raise RuntimeError(f"retired service container is partially missing: {edge_name}")
+        raise PartialRetiredRelease(f"retired service container is partially missing: {edge_name}")
     edge_item = items[0]
     if running(edge_name):
         raise RuntimeError(f"retired ingress must be stopped: {edge_name}")
@@ -456,8 +460,16 @@ def retire_ancestors(dry_run=False):
                        if name.startswith("wp-site-") and name.endswith(("-check", "-old-check"))]
     if active_previews:
         raise RuntimeError(f"prepared previews are still running: {', '.join(active_previews)}")
-    present = [(edge_name, api, public) for edge_name, api, public in retired
-               if retired_triplet_present(edge_name, api, public, protected)]
+    # Validate every candidate before stopping any service. An already partial
+    # older generation cannot be safely identified via its ingress; leave it
+    # alone, but do not let it block complete, independently verified ancestors.
+    present = []
+    for edge_name, api, public in retired:
+        try:
+            if retired_triplet_present(edge_name, api, public, protected):
+                present.append((edge_name, api, public))
+        except PartialRetiredRelease as error:
+            print(f"Skipping {edge_name}: {error}; manual review required.", file=sys.stderr)
     for edge_name, api, public in present:
         if dry_run:
             print(f"Would retire {edge_name}: {api}, {public}")
