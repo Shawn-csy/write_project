@@ -36,6 +36,8 @@ jobs:
       SSL_CERT_FILE: /etc/ssl/cert.pem
       GH_TOKEN: ${{ github.token }}
       WP_RELEASE_ROOT: /Users/shanti/Desktop/write_project/releases
+      # Schema backups must read the live API media mount outside the runner checkout.
+      MEDIA_STORAGE_ROOT: /Users/shanti/Desktop/write_project/server/data/media
       WP_STUDIO_ENV_FILE: /Users/shanti/Desktop/write_project/.env
     steps:
       - uses: actions/checkout@v7
